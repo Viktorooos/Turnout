@@ -67,3 +67,28 @@ Feature je hotová, když:
 - Hotové proxy bez rozhodování podle promptu: CLIProxyAPI (effort příponou `model(high)`), codex-shim (0xsero), chatgpt-codex-proxy. Router podle obsahu promptu pro Codex neexistuje.
 - Routery podle obsahu jinde: LiteLLM auto/complexity router (beta, v1.94), Arch-Router-1.5B (archgw), RouteLLM, Not Diamond, claude-code-router (role, ne obsah).
 - Háčky: cache OpenAI jen pro stejný model a prefix (přepnutí modelu = plná cena kontextu); `encrypted_content` reasoning položky mezi modely neověřeno; desktop model picker vlastní modely neukazuje (openai/codex#19694); `/model` a UI ukazují model z configu.
+
+## Provedení
+
+Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního `main`, obsahuje shared-flow). Postup plánu commituje koordinátor na `main` (jen tento soubor, bez Co-Authored-By).
+
+### Ověřování
+- Režim: `feature`. Bez zařízení, videa a screenshotů (projekt není mobilní aplikace). Platí „Feature je hotová, když“ ověřená příkazy.
+- F1 `spike` nemá ověřovací session (do repa nic nepíše); kritéria koordinátor zkontroluje z reportu a zapíše „Výsledek F1.1“.
+- Hlavní větev: `main`. Lint: SKIP. Build: SKIP (Node spouští `.ts` přímo, chování kryjí testy).
+- Média: textové výstupy do `~/.claude/pr-media/codex-proxy/<feature>/`.
+- **Plná sada** (z kořene worktree):
+  ```bash
+  (cd plugins/prompt-router && claude plugin test . && node --test test/node/ && claude plugin validate .)
+  node --test adapters/*/test/
+  git diff --quiet epic/codex-proxy..HEAD -- plugins/prompt-router/hooks plugins/prompt-router/core/panel.ts plugins/prompt-router/core/stats.ts plugins/prompt-router/core/prices.ts plugins/prompt-router/.claude-plugin
+  ```
+- Souhlas uživatele (2026-11-14, „Spustit“ na rozpis): F1.1 a F3.1 smí dočasně upravit `~/.codex/config.toml` a použít jeho Codex účet, se zálohou a návratem.
+- Otevřená otázka 1 (ChatGPT vs API klíč) nezodpovězená → zeptat se před F2.3.
+
+### Dluh ověření
+
+### Tabulka stavu
+| Feature | Podkrok | Podvětev | Session | Základ | Model/effort | Stav | Úklid |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| spike | F1.1 | – | spike-mereni | 641d44b | Opus/high | běží | – |
