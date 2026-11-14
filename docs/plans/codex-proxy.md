@@ -52,7 +52,9 @@ Feature je hotová, když:
 
 ### F2.1 Průchod a detekce tahu (45 min)
 - Soubory: `adapters/codex/proxy.ts` (server, přeposlání, SSE), `adapters/codex/test/proxy.test.ts`.
-- Hotovo, když: testy s mock upstreamem kryjí průchod JSON i SSE, chybu upstreamu (4xx/5xx beze změny), přerušení klienta a funkci `isTurnStart(body)`.
+- [x] Hotovo, když: testy s mock upstreamem kryjí průchod JSON i SSE, chybu upstreamu (4xx/5xx beze změny), přerušení klienta a funkci `isTurnStart(body)`.
+- Výsledek: hotovo (4d19d4e, merge 674ebc6), testy adaptérů 90/90, diff-guard 0, kritéria 5/5. Spuštění `node adapters/codex/proxy.ts --port/--upstream/--timeout` nebo env `CODEX_PROXY_PORT/UPSTREAM/TIMEOUT_MS`; exporty `isTurnStart(body, headers?)`, `createProxy`, `startProxy`.
+- Poznámky pro F2.2: přepis přes volbu `onTurnStart` (`proxy.ts:18`, volá se v `rewrite` `proxy.ts:35`), vrací nové tělo nebo `undefined`, pád hooku = původní tělo; jen u nekomprimovaného JSON. `isTurnStart` s hlavičkami bere jen chybějící `x-codex-turn-state` → retry prvního requestu zavolá hook znovu (pamatovat poslední `turn_id`). Odchozí `accept-encoding: identity`. Timeout jen na hlavičky odpovědi, idle timeout streamu chybí.
 
 ### F2.2 Rozhodnutí a statistiky (60 min, po F2.1)
 - Soubory: `adapters/codex/route.ts` (klasifikátor přes upstream, `route()` z `core/flow.ts`, paměť tahu), `adapters/codex/stats.ts`, testy.
@@ -102,10 +104,13 @@ Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního
 - F1.1: desktop a IDE jdou přes stejný config jen podle disku a issue, živě neověřeno.
 - F1.1: přepis effortu ověřen jen na gpt-5.6-luna; mapa úrovní nepodložená benchmarkem.
 
+- F2.1: proxy ověřena jen proti mock upstreamu, ne proti skutečnému Codexu (patří do F3 živý průchod).
+
 ### Tabulka stavu
 | Feature | Podkrok | Podvětev | Session | Základ | Model/effort | Stav | Úklid |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | spike | F1.1 | claude/codex-proxy-spike-mereni-8ff489 (bez commitů) | spike-mereni | 641d44b | Opus/high | hotovo, kritéria 4/4, bez merge (nic necommitováno) | worktree smazán (1 MB) |
 | **spike** | feature | codex-proxy-spike = 641d44b | – | – | – | ověřeno (bez ověřovací session), kritéria 4/4, média ne, PR ne | – |
 | **proxy** | feature | codex-proxy-proxy = 641d44b | – | – | – | probíhá | – |
-| proxy | F2.1 | (z reportu) | proxy-pruchod | 641d44b | Opus/medium | běží | – |
+| proxy | F2.1 | claude/codex-proxy-proxy-pruchod-1f3db2 | proxy-pruchod | 641d44b | Opus/medium | mergnuto (674ebc6), 5/5 | worktree smazán |
+| proxy | F2.2 | (z reportu) | proxy-rozhodnuti | 674ebc6 | Opus/high | běží | – |
