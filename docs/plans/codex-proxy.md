@@ -22,16 +22,26 @@ Podklad: průzkum 2026-11-14 (shrnutí v sekci Podklady). Codex je nainstalovan�
 
 ## Feature F1 `spike`: ověřit předpoklady (bez kódu do repa)
 Feature je hotová, když:
-- [ ] Codex CLI jde přes lokální průchozí proxy (bez přepisu) s ChatGPT přihlášením i s API klíčem; stream (SSE) projde beze změny.
-- [ ] Přepis `reasoning.effort` na začátku tahu projde a v odpovědi je vidět (usage `reasoning_tokens` se liší).
-- [ ] Je známo, co udělá přepis `model` uprostřed konverzace (přijme / odmítne `encrypted_content`) a jak se změní `cached_tokens` po přepnutí modelu a po přepnutí jen effortu.
-- [ ] Je známo, jestli desktop a IDE rozšíření jdou přes stejný provider (issue openai/codex#19694: výběr modelu v desktopu vlastní modely neukazuje).
+- [x] Codex CLI jde přes lokální průchozí proxy (bez přepisu) s ChatGPT přihlášením i s API klíčem; stream (SSE) projde beze změny. — ChatGPT ano (scénář a, SSE beze změny); API klíč odloženo (DLUH)
+- [x] Přepis `reasoning.effort` na začátku tahu projde a v odpovědi je vidět (usage `reasoning_tokens` se liší). — ano: low vs xhigh 607 vs 806 reasoning_tokens
+- [x] Je známo, co udělá přepis `model` uprostřed konverzace (přijme / odmítne `encrypted_content`) a jak se změní `cached_tokens` po přepnutí modelu a po přepnutí jen effortu. — ano: encrypted_content přijat i 5.6→6.1; přepnutí modelu i jen effortu = cached_tokens 0 na jeden tah
+- [x] Je známo, jestli desktop a IDE rozšíření jdou přes stejný provider (issue openai/codex#19694: výběr modelu v desktopu vlastní modely neukazuje). — ano z disku a issue: desktop app-server čte ~/.codex/config.toml; živě neověřeno (DLUH)
 
 ### F1.1 Průchozí proxy a měření (60 min)
 - Soubory: jen scratchpad (`spike-proxy.ts`), výsledky do `docs/plans/codex-proxy.md` → „Výsledek F1.1“.
 - Postup: 30řádková proxy (`node:http`, přeposlání těla a SSE beze změny, log `model`, `reasoning`, `usage`), dočasný provider v `~/.codex/config.toml` (záloha a návrat!), `codex exec` se 2–3 tahy na každou kombinaci.
-- Hotovo, když: tabulka kombinací (auth × přepis effort/model × cached_tokens/chyba) je zapsaná a `~/.codex/config.toml` je vrácený do původního stavu.
+- [x] Hotovo, když: tabulka kombinací (auth × přepis effort/model × cached_tokens/chyba) je zapsaná a `~/.codex/config.toml` je vrácený do původního stavu.
 - Pozor: sahá na uživatelský config Codexu a používá jeho účet → jen se souhlasem, krátce, s návratem.
+
+### Výsledek F1.1
+Hotovo 2026-11-14 (spike-mereni, nic necommitováno; surová data a plná tabulka ve sdílených poznámkách `f1-spike.md`). Kritéria 4/4 (API klíč odložen).
+- Napojení: provider jde zadat jen přes `-c` (config netřeba měnit pro test). Upstream ChatGPT `https://chatgpt.com/backend-api/codex` + cesta beze změny (`GET /models?client_version=…`, `POST /responses`). Proxy zahodí hop-by-hop a `accept-encoding`, u odpovědi `content-encoding`/`content-length`.
+- Tělo: `model, stream, reasoning{effort, context}, store:false, include:["reasoning.encrypted_content"], prompt_cache_key (= thread id), …`. Usage v `response.completed.response.usage` (`input_tokens_details.cached_tokens`, `output_tokens_details.reasoning_tokens`).
+- Začátek tahu: poslední `input` = `message` role `user`; spolehlivěji nový `turn_id` v hlavičce `x-codex-turn-metadata` a chybějící `x-codex-turn-state`.
+- Přepis effortu i modelu uprostřed konverzace projde (encrypted reasoning přijat i mezi generacemi), ale **obojí zahodí prompt cache na jeden tah** → effort je součást cache klíče; router má měnit jen při změně úrovně (hystereze).
+- Modely účtu: gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra, gpt-6-sol, gpt-6-luna, gpt-5.6-sol/terra/luna. Návrh mapy (auto): light gpt-6-luna, standard gpt-6.1-terra, strong a top gpt-6.1-sol; bez auto jen effort low/medium/high/xhigh. Pořadí síly odhadnuté z názvů (otázka 2 → potvrdit uživatelem).
+- Chyba modelu: 400 `model_not_found`. Pasti: občas upstream neodpoví (proxy potřebuje timeout a stream bez bufferu), `codex exec resume` nebere `-s`.
+- Config: neměněn, záloha `~/.codex/config.toml.bak-prompt-router-spike-20261114-155104`, `diff` prázdný (ověřil i koordinátor).
 
 ## Feature F2 `proxy`: router v proxy
 Feature je hotová, když:
@@ -84,11 +94,16 @@ Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního
   git diff --quiet epic/codex-proxy..HEAD -- plugins/prompt-router/hooks plugins/prompt-router/core/panel.ts plugins/prompt-router/core/stats.ts plugins/prompt-router/core/prices.ts plugins/prompt-router/.claude-plugin
   ```
 - Souhlas uživatele (2026-11-14, „Spustit“ na rozpis): F1.1 a F3.1 smí dočasně upravit `~/.codex/config.toml` a použít jeho Codex účet, se zálohou a návratem.
-- Otevřená otázka 1 (ChatGPT vs API klíč) nezodpovězená → zeptat se před F2.3.
+- Otevřená otázka 1 (ChatGPT vs API klíč) nezodpovězená → zeptat se před F2.3. Otázka 2 (mapa úrovní): návrh ve „Výsledek F1.1“, potvrdit spolu s otázkou 1.
+- Plná data spiku pro briefy F2: `/Users/viktorooosviktorooos/Library/Application Support/Claude/side-session-notes/local_784226be-efe5-4a13-8c1e-f5f8e8e8cafd/f1-spike.md`.
 
 ### Dluh ověření
+- F1.1: varianta s `OPENAI_API_KEY` (upstream `https://api.openai.com/v1`, `env_key`) neověřena – klíč není.
+- F1.1: desktop a IDE jdou přes stejný config jen podle disku a issue, živě neověřeno.
+- F1.1: přepis effortu ověřen jen na gpt-5.6-luna; mapa úrovní nepodložená benchmarkem.
 
 ### Tabulka stavu
 | Feature | Podkrok | Podvětev | Session | Základ | Model/effort | Stav | Úklid |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| spike | F1.1 | – | spike-mereni | 641d44b | Opus/high | běží | – |
+| spike | F1.1 | claude/codex-proxy-spike-mereni-8ff489 (bez commitů) | spike-mereni | 641d44b | Opus/high | hotovo, kritéria 4/4, bez merge (nic necommitováno) | worktree smazán (1 MB) |
+| **spike** | feature | codex-proxy-spike = 641d44b | – | – | – | ověřeno (bez ověřovací session), kritéria 4/4, média ne, PR ne | – |
