@@ -107,3 +107,5 @@ Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | spike | F1.1 | claude/codex-proxy-spike-mereni-8ff489 (bez commitů) | spike-mereni | 641d44b | Opus/high | hotovo, kritéria 4/4, bez merge (nic necommitováno) | worktree smazán (1 MB) |
 | **spike** | feature | codex-proxy-spike = 641d44b | – | – | – | ověřeno (bez ověřovací session), kritéria 4/4, média ne, PR ne | – |
+| **proxy** | feature | codex-proxy-proxy = 641d44b | – | – | – | probíhá | – |
+| proxy | F2.1 | (z reportu) | proxy-pruchod | 641d44b | Opus/medium | běží | – |
