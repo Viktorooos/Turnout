@@ -58,7 +58,9 @@ Feature je hotová, když:
 
 ### F2.2 Rozhodnutí a statistiky (60 min, po F2.1)
 - Soubory: `adapters/codex/route.ts` (klasifikátor přes upstream, `route()` z `core/flow.ts`, paměť tahu), `adapters/codex/stats.ts`, testy.
-- Hotovo, když: testy kryjí začátek tahu → přepis, střed tahu → stejné hodnoty, chyba nebo timeout klasifikátoru → beze změny, `modelMode` off → model se nemění, zápis do jsonl.
+- [x] Hotovo, když: testy kryjí začátek tahu → přepis, střed tahu → stejné hodnoty, chyba nebo timeout klasifikátoru → beze změny, `modelMode` off → model se nemění, zápis do jsonl.
+- Výsledek: hotovo (4dad971), testy 110/110, diff-guard 0, kritéria 5/5. Effort jen při změně úrovně, model jen při `auto` a jen v 1. tahu; `max` → `xhigh`; `acceptRecord` nepoužit.
+- Poznámky pro F2.3: volby `route.ts:20` (`models`, `modelMode`, `classifier`, `classifierTimeoutMs`, `effortDetection`, `stats`, `statsDir`), `DEFAULT_MODELS` `route.ts:19`; volby z `$CODEX_PROXY_OPTIONS` nebo `~/.codex/prompt-router.json`; stats do `$CODEX_HOME/prompt-router/`. Paměť tahů jen v RAM (500 konverzací). Otevřené: `codex/stats.ts` re-exportuje `statsLog` z `adapters/opencode` (závislost mezi adaptéry, rozhodne uživatel).
 
 ### F2.3 Instalace (45 min, po F2.2)
 - Soubory: `adapters/codex/install.ts` (z gitu před `ee191bd`, upravit: provider v `config.toml`, záloha, `--uninstall`, auth podle otázky 1), test.
@@ -105,6 +107,7 @@ Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního
 - F1.1: přepis effortu ověřen jen na gpt-5.6-luna; mapa úrovní nepodložená benchmarkem.
 
 - F2.1: proxy ověřena jen proti mock upstreamu, ne proti skutečnému Codexu (patří do F3 živý průchod).
+- F2.2: neověřeno, jestli ChatGPT backend přijme klasifikátorový request s vlastními `instructions` (F3 živý průchod).
 
 ### Tabulka stavu
 | Feature | Podkrok | Podvětev | Session | Základ | Model/effort | Stav | Úklid |
@@ -113,4 +116,4 @@ Rozpis schválen: 2026-11-14. Epic `epic/codex-proxy` = `641d44b` (z lokálního
 | **spike** | feature | codex-proxy-spike = 641d44b | – | – | – | ověřeno (bez ověřovací session), kritéria 4/4, média ne, PR ne | – |
 | **proxy** | feature | codex-proxy-proxy = 641d44b | – | – | – | probíhá | – |
 | proxy | F2.1 | claude/codex-proxy-proxy-pruchod-1f3db2 | proxy-pruchod | 641d44b | Opus/medium | mergnuto (674ebc6), 5/5 | worktree smazán |
-| proxy | F2.2 | (z reportu) | proxy-rozhodnuti | 674ebc6 | Opus/high | běží | – |
+| proxy | F2.2 | claude/codex-proxy-proxy-rozhodnuti-1cc5cd | proxy-rozhodnuti | 674ebc6 | Opus/high | mergnuto, 5/5 | worktree smazán |
