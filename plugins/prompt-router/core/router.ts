@@ -41,7 +41,8 @@ export const SWITCHES = {
   midChatModelDetection: ['ask', 'auto', 'off'],
   // auto: the suggested subagent runs right away, with no "Where should this go?" (one line tells the user).
   subagentSuggestions: ['ask', 'auto', 'off'],
-  // auto: a chat that reached newSessionAt starts the new session right away, with no question.
+  // auto: a chat that reached newSessionAt gets no question; Claude Code offers a session card
+  // (initiation own_initiative), OpenCode starts the session itself.
   sessionSuggestions: ['ask', 'auto', 'off'],
   // In a chat past this share of its model's context window, any prompt that would stay here is
   // offered as a new session (every reply here re-reads the whole context).

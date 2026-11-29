@@ -883,3 +883,13 @@ test('an unreadable settings.json is never overwritten', async ($: any, on: any)
   expect([...seen.writes].some(([p]) => p.endsWith('.claude/settings.json'))).toBe(false)
   await ui.unmount()
 })
+
+test('You saved shows the net saving after re-work once a task was routed', async ($: any, on: any) => {
+  const now = 20 * 86_400_000 + 12 * HOUR
+  engine(on, { now, log: taskLog(now) })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const texts = await textsOf(ui)
+  expect(texts).toMatch(/You saved\n\$2\.93\ncompared with keeping each chat's first model, after re-work \(95 %: /)
+  await ui.unmount()
+})

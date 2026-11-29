@@ -92,6 +92,8 @@ Every decision, `ask` or `auto`, subagents and savings work as in Claude Code.
 | `/router panel` (or `pane`) — open the pane | ✅ | |
 | `/router stats` — savings as a text table | ✅ (and a page with a 30-day graph) | ✅ |
 | `/router off` / `/router on` — turn it off or on, remembered | ✅ | ✅ |
+| `/router undo` — put back the effort the router just set | ✅ | |
+| `!` at the start of a prompt — skip the router for that prompt | ✅ | ✅ |
 
 Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `router_session` and `router_stats` (OpenCode).
 

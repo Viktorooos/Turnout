@@ -6,7 +6,7 @@ import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, bypassed, quickR
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
-import { Pending, REFERENCE, withTranscripts, accuracyText, historyCompare, balance, balanceParts, balances, byDay, chartFor, compareLabel, PERIOD_KEYS, glance, limitRate, isReference, isRough, modelTable, unlinkedNote, parseLog, rotate, signed, statsHtml, statsText, summarize, switchedModel, usd, pctWord } from '../core/stats.ts'
+import { Pending, REFERENCE, withTranscripts, accuracyText, intervalText, historyCompare, balance, balanceParts, balances, byDay, chartFor, compareLabel, PERIOD_KEYS, glance, limitRate, isReference, isRough, modelTable, unlinkedNote, parseLog, rotate, signed, statsHtml, statsText, summarize, switchedModel, usd, pctWord } from '../core/stats.ts'
 import { CACHE_TONE, TONES, cacheCells, cacheClock, TONE_THEME, TTL_NAME, WHERE_LABEL, ago, barText, cacheBarSvg, cacheTime, cacheView, chartSpan, chartTick, clockTime, dayLabel, monthLabel, PERIOD_LABELS, PERIOD_NAMES, bigNumberSvg, contextBarSvg, costBarSvg, dayReadSvg, dotSvg, itemSvg, kTokens, ringSvg, ruleSvg, dayLineSvg, sparkText, splitBarSvg, splitBarText, stackSvg, tileSvg, tone, VIOLETS } from '../core/panel.ts'
 import type { CacheView, CardIcon } from '../core/panel.ts'
 import type { Balance, Balances, Chart, Compare, Decision, Entry, History, Period, Report, Turn, UsageScan } from '../core/stats.ts'
@@ -1568,23 +1568,26 @@ export const register: Register = (on, options) => {
     // savingsIn limit: the saving as a share of the weekly limit, once limitRate has measured it.
     const perPct = d.savings?.perPct ?? null
     const inLimit = cfg.savingsIn === 'limit' && !!perPct
-    const minus = s && money(s.balanceUsd) === 'down' ? '−' : ''
-    const usdText = s ? (money(s.balanceUsd) === 'none' ? '$0.00' : `${minus}${usd(Math.abs(s.balanceUsd))}`) : ''
+    // The headline is the net saving after re-work (balance), the gross balance only where no task was routed yet.
+    const netB = b && b.routed > 0 ? b : null
+    const net = netB ? netB.usd : s?.balanceUsd ?? 0
+    const minus = s && money(net) === 'down' ? '−' : ''
+    const usdText = s ? (money(net) === 'none' ? '$0.00' : `${minus}${usd(Math.abs(net))}`) : ''
     // You saved: the work's cost without the router (everything on the compareWith model) less its cost with it.
     const against = c ? `running every prompt on ${compareLabel(c)}` : "keeping each chat's first model"
     const withUsd = s ? s.actualUsd + s.classifierUsd : 0
     // Too little data: no priced turn, or less than a cent of work, where both figures would read $0.00 and the percent is noise.
     const few = !!s && (s.pricedTurns === 0 || s.withoutUsd < 0.01)
-    const down = !few && !!s && money(s.balanceUsd) === 'down'
+    const down = !few && !!s && money(net) === 'down'
     const savedWord = few ? 'Not enough data yet' : down ? 'The router cost more' : 'You saved'
-    const savedSub = (inLimit && !few ? 'of your weekly limit, ' : '') + (few ? 'Use the router for a few prompts and the saving shows here.' : down ? `than ${against}` : `compared with ${against}`)
+    const savedSub = (inLimit && !few ? 'of your weekly limit, ' : '') + (few ? 'Use the router for a few prompts and the saving shows here.' : `${down ? 'than' : 'compared with'} ${against}${netB ? `, after re-work${intervalText(netB) ? ` (${intervalText(netB)})` : ''}` : ''}`)
     // Why it cost more: stronger picks outweighed the cheaper ones, or the classifier ate the saving.
     const why = !down || !s ? null : s.actualUsd > s.withoutUsd
       ? 'Stronger models cost more than the cheaper ones saved. Raising the bar for a stronger model in Model & effort lowers it.'
       : 'The classifier cost more than routing saved. It pays off over longer tasks.'
-    const savedText = s && inLimit ? `${minus}${pctWord(Math.abs(s.balanceUsd) / perPct!)} %` : usdText
-    const savedColor = money(s?.balanceUsd ?? 0) === 'up' ? GREEN : MONEY_COLOR[money(s?.balanceUsd ?? 0)] ?? TONES.idle[0]
-    const savedPct = s && s.withoutUsd > 0 ? Math.round((Math.abs(s.balanceUsd) / s.withoutUsd) * 100) : 0
+    const savedText = s && inLimit ? `${minus}${pctWord(Math.abs(net) / perPct!)} %` : usdText
+    const savedColor = money(net) === 'up' ? GREEN : MONEY_COLOR[money(net)] ?? TONES.idle[0]
+    const savedPct = s && s.withoutUsd > 0 ? Math.round((Math.abs(net) / s.withoutUsd) * 100) : 0
     const chart = d.savings?.charts[panePeriod] ?? { unit: 'day' as const, points: [] }
     const days = chart.points
     const trend = days.some(x => Math.abs(x.balanceUsd) >= 0.005) && panePeriod !== 'today'
@@ -1624,7 +1627,7 @@ export const register: Register = (on, options) => {
         ? <Text key="saved-none" dimColor>{savedSub}</Text>
         : (
           <Box key="saved-v" flexDirection="column">
-            <Text bold color={MONEY_COLOR[money(s.balanceUsd)]}>{savedText}</Text>
+            <Text bold color={MONEY_COLOR[money(net)]}>{savedText}</Text>
             <Text dimColor>{savedSub}</Text>
             {inLimit ? <Text dimColor>{`${usdText} at list price`}</Text> : null}
             {why ? <Text dimColor>{why}</Text> : null}
@@ -1648,7 +1651,7 @@ export const register: Register = (on, options) => {
               <Box flexGrow={1} flexShrink={1} minWidth={0} hover={inLimit ? { scope: 'saved-num', backgroundColor: '#00000000' } : undefined}>
                 <Svg source={bigNumberSvg(savedText, savedColor, px, 44)} alt={`${savedWord}: ${savedText}${inLimit ? ` (${usdText})` : ''}`} height={56} />
               </Box>
-              {inLimit ? <Box key="saved-usd" flexShrink={0} display="none" hover={{ scope: 'saved-num', display: 'flex' }}><Text bold color={savedColor}>{`${usdText} at list price`}</Text></Box> : savedPct ? <Box flexShrink={0}><Text bold color={savedColor}>{`${savedPct} % ${money(s.balanceUsd) === 'down' ? 'more' : 'less'}`}</Text></Box> : null}
+              {inLimit ? <Box key="saved-usd" flexShrink={0} display="none" hover={{ scope: 'saved-num', display: 'flex' }}><Text bold color={savedColor}>{`${usdText} at list price`}</Text></Box> : savedPct ? <Box flexShrink={0}><Text bold color={savedColor}>{`${savedPct} % ${money(net) === 'down' ? 'more' : 'less'}`}</Text></Box> : null}
             </Box>
             <Svg source={costBarSvg(withUsd, s.withoutUsd)} alt={`With router ${usd(withUsd)} of ${usd(s.withoutUsd)} without`} height={10} />
             {why ? <Text dimColor>{why}</Text> : null}
@@ -1662,7 +1665,7 @@ export const register: Register = (on, options) => {
       ) : null,
       trend ? (
         <Box key="saved-trend" flexDirection="column" gap={0} width="100%">
-          <Text dimColor>{`Saved per ${chart.unit}, ${chartSpan(panePeriod, days)}`}</Text>
+          <Text dimColor>{`Saved per ${chart.unit} before re-work, ${chartSpan(panePeriod, days)}`}</Text>
           {/* The period's readout stays; a hovered day's numbers show in the two rows kept for them
               below it. A hover can reveal or recolor but not hide (a transparent color does not
               apply), so the day's numbers cannot take the period's place. */}
@@ -1843,7 +1846,7 @@ export const register: Register = (on, options) => {
       { key: 'enabled', icon: 'route', name: 'Router', what: 'Picks the cheapest model and effort that can handle each prompt.', values: same(['on', 'off']), now: () => (enabled ? 'on' : 'off'), pick: v => setEnabled($, v === 'on') },
       opt('firstChatDetection', 'spark', 'Model for a new chat', 'On your first prompt, suggests a better model. Ask: you confirm. Auto: it just switches.'),
       opt('midChatModelDetection', 'swap', 'Model mid-chat', 'When a later prompt needs a different model, offers to switch or to hand it to a subagent.'),
-      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt.'),
+      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt. Auto: one level by itself, with a note (/router undo puts it back); two or more levels are asked. Ask: you confirm every change.'),
       opt('subagentSuggestions', 'branch', 'Subagents', 'Sends a side task to a cheaper subagent instead of switching this chat.'),
       {
         key: 'newSessionAt',
@@ -1857,11 +1860,11 @@ export const register: Register = (on, options) => {
           await saveOption($, 'newSessionAt', v)
         },
       },
-      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: it starts by itself when the chat reaches the share. Off: never.'),
+      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: once the chat reaches the share, no question; Claude offers a session card you start with one click. An unrelated task is still asked. Off: never.'),
       opt('notifications', 'bell', 'Notifications', 'Shows a short note when the router changes something.'),
     ]
     const more: Setting[] = [
-      opt('classifier', 'cpu', 'Decided by', 'The model that reads your prompt and decides. Haiku is cheaper, Sonnet more accurate.',
+      opt('classifier', 'cpu', 'Decided by', 'The model that reads your prompt and decides. Haiku (default) is cheaper and faster, Sonnet a little more accurate.',
         same(CLASSIFIERS.filter(x => x !== 'opus' || cfg.classifier === 'opus'))),
       { key: 'compareModel', icon: 'scale', name: 'Savings compared with', what: 'What "You saved" is measured against.', values: COMPARE_MODELS.map(m => [m, m === 'first' ? 'first model' : m] as const), now: () => cfg.compareWith.split('-')[0] ?? 'first', pick: m => saveOption($, 'compareWith', compareValue(m, cfg.compareWith.split('-')[1] ?? '')) },
       ...(cm === 'first' || cm === 'history' ? [] : [{ key: 'compareEffort', icon: 'gauge', name: 'at effort', what: '', values: same(COMPARE_EFFORTS), now: () => cfg.compareWith.split('-')[1] ?? '', pick: (l: string) => saveOption($, 'compareWith', compareValue(cfg.compareWith.split('-')[0] ?? 'first', l)) }]),

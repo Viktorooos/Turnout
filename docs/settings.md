@@ -14,7 +14,7 @@ Same keys on every platform, except where marked. The first value is the default
 | `firstChatDetection` | `ask`, `auto`, `off` | `ask` | The model on a new chat's first prompt. |
 | `midChatModelDetection` | `ask`, `auto`, `off` | `ask` | A later prompt that fits another model. `ask`: Subagent or Stay here. `auto`: the agent picks and says which. |
 | `subagentSuggestions` | `ask`, `auto`, `off` | `ask` | A self-contained task. `auto`: the subagent starts right away. `off`: stays here. |
-| `sessionSuggestions` | `ask`, `auto`, `off` | `ask` | An unrelated task or a full chat. `auto`: a chat past `newSessionAt` starts the session itself (desktop app, OpenCode). |
+| `sessionSuggestions` | `ask`, `auto`, `off` | `ask` | An unrelated task or a full chat. `auto`: a chat past `newSessionAt` gets no question; the desktop app shows a session card to start with one click, OpenCode starts the session itself. |
 | `newSessionAt` | `50%`, `10%` … `100%` in steps of 10 | `50%` | Past this share of the context window, any prompt that would stay here is offered as a new session. |
 | `notifications` | `on`, `off` | `on` | A toast after an automatic change, and a footer label in Claude Code. |
 | `stats` | `on`, `off` | | Claude Code. Logs decisions and token use for the [savings](savings.md#savings). |
