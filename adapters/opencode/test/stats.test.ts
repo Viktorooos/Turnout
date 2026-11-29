@@ -54,7 +54,7 @@ test('stats: an applied decision is logged with what the classifier cost', async
   assert.deepEqual(d.from, { model: 'opus', effort: 'medium' })
   assert.deepEqual(d.to, { model: 'opus', effort: 'low' })
   assert.equal(typeof d.ts, 'number')
-  assert.equal(d.classifier.model, 'anthropic/claude-sonnet-5-5')
+  assert.equal(d.classifier.model, 'anthropic/claude-haiku-5-5')
   // Reasoning counts as output.
   assert.deepEqual(d.classifier.usage, { input: 1200, output: 40, cacheRead: 0, cacheWrite: 0 })
   assert.equal(d.classifier.usd, 0.0042)

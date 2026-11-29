@@ -232,7 +232,7 @@ test('/router: status, off and on (command and typed)', async () => {
   const parts = [{ type: 'text', text: 'Prompt Router ' }]
   await hooks['command.execute.before']({ command: 'router', sessionID: S, arguments: '' }, { parts })
   assert.match(parts[0].text, /Reply with exactly the text below/)
-  assert.match(parts[0].text, /Prompt Router is on \(classifier sonnet, effort mode auto, model mode ask\)\./)
+  assert.match(parts[0].text, /Prompt Router is on \(classifier haiku, effort mode auto, model mode ask\)\./)
   assert.match(parts[0].text, /This chat runs on anthropic\/claude-opus-5-5, effort Low \(held by the router: Low\)\./)
   // The command's own message is not routed.
   const n = named(calls, 'session.prompt').length
@@ -539,4 +539,10 @@ test('router_session: when its prompt cannot be sent, the user\'s own first prom
 test('options: an empty model id is ignored, the default stays', async () => {
   const { config } = await setup({}, { models: { haiku: '' } })
   assert.equal(config.agent[agentFor('haiku')].model, 'anthropic/claude-haiku-5-5')
+})
+
+test('router_session with an unknown model starts on sonnet when the chat model is unknown, never opus', async () => {
+  const { hooks } = await setup({ reply: PICK.session })
+  const r = await hooks.tool.router_session.execute({ model: 'huge', effort: 'high', prompt: 'build the settings screen' }, { sessionID: S })
+  assert.match(r, /on anthropic\/claude-sonnet-5-5 at effort High/)
 })

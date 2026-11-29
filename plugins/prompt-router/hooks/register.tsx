@@ -312,7 +312,7 @@ async function runCase($: EngineInterface, k: Case, template?: string) {
   try {
     const r = await classify($, k.prompt, c, template)
     if (!r.isAnswered) return `${k.id ?? '?'}\tERROR ${r.reason}`
-    const p = parsePick(r.text, c.models)
+    const p = parsePick(r.text, c.models, knownModel(c.model))
     if (!p) return `${k.id ?? '?'}\t${/"where"\s*:\s*"keep"/.test(r.text) ? 'keep' : `UNPARSED ${clip(r.text, 120)}`}`
     // The context rule runs too, so a case can check new work in a long chat.
     const q = preferSession(p, c, c.conf)
@@ -389,7 +389,7 @@ async function pick($: EngineInterface, text: string, now: Level | ''): Promise<
   lastClassifier = used ? { model: MODELS[cfg.classifier], usage: used, ms } : null
   pickedFrom = knownModel(model) || model
   if (!baseline) baseline = model
-  const parsed = parsePick(r.text, models)
+  const parsed = parsePick(r.text, models, knownModel(model))
   lastFollows = parseFollows(r.text)
   if (!parsed && !/"where"\s*:\s*"keep"/.test(r.text)) await log($, 'parse', 'reply could not be parsed')
   const p = parsed && preferSession(allowed(parsed, cfg), { tokens, window }, cfg)

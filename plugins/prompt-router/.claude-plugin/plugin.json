@@ -27,9 +27,9 @@
     "classifier": {
       "type": "string",
       "title": "Classifier model",
-      "description": "The model that makes the routing call on each prompt. haiku is the cheapest and fastest, sonnet the default, opus the most accurate but slowest and most expensive (it runs on every prompt).",
-      "default": "sonnet",
-      "options": ["sonnet", "haiku", "opus"]
+      "description": "The model that makes the routing call on each prompt. haiku, the default, is the cheapest and fastest; sonnet is a little more accurate but slower; opus the most accurate but slowest and most expensive (it runs on every prompt).",
+      "default": "haiku",
+      "options": ["haiku", "sonnet", "opus"]
     },
     "effortDetection": {
       "type": "string",

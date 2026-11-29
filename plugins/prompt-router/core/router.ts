@@ -60,7 +60,7 @@ export const SWITCHES = {
 export type Switch = keyof typeof SWITCHES
 
 // The classifier models; the first is the default.
-export const CLASSIFIERS = ['sonnet', 'haiku', 'opus'] as const
+export const CLASSIFIERS = ['haiku', 'sonnet', 'opus'] as const
 
 type Switches = { [K in Switch]: (typeof SWITCHES)[K][number] }
 
@@ -153,10 +153,12 @@ export function quickReply(text: string): boolean {
   return words.every(w => QUICK_WORDS.has(w) || /^\d{1,3}$/.test(w) || /^\p{L}$/u.test(w))
 }
 
-// A model the router may offer: an unknown or unavailable one falls back to Opus.
-export function asModel(v: unknown, models: readonly Model[] = ALL_MODELS): Model {
+// A model the router may offer: an unknown or unavailable one keeps the chat's current model
+// (a router unsure of itself should not pick the priciest one); with no current model, sonnet.
+export function asModel(v: unknown, models: readonly Model[] = ALL_MODELS, current?: Model | ''): Model {
   const m = knownModel(v)
-  return m && models.includes(m) ? m : 'opus'
+  if (m && models.includes(m)) return m
+  return current && models.includes(current) ? current : models.includes('sonnet') ? 'sonnet' : models[0] ?? 'sonnet'
 }
 
 // What the person typed: the app puts its own blocks (<system-reminder>…) before it, at times
@@ -186,7 +188,7 @@ WHERE
 - session: unrelated to this chat (a new topic, another feature, a task that ends in its own branch or PR, or anything unrelated at all once the chat is over 60k tokens), or long mechanical work better done with a fresh context on a cheaper model. Pick session only when you are fairly sure; if unsure, here.
 
 {{model_head}}
-Judge the work needed to answer, not the length of the prompt or of the answer, and not whether code changes. Go down the list and take the first that fits. If torn between two of opus, sonnet and haiku, take the higher one.{{fable}}
+Judge the work needed to answer, not the length of the prompt or of the answer, and not whether code changes. Go down the list and take the first that fits.{{fable}}
 - opus: new logic, architecture, debugging or finding why something in this project misbehaves or does not happen, code review, judging a design choice or trade-off, anything risky (money, user data, security, auth, rewriting git history, force pushes, deleting data or anything else hard to undo). Also opus when the work is open-ended or its size is unclear.
 - sonnet: explaining how something in this project's code works or what it checks (reading several files and connecting them), even when short and with no code changes; mechanical edits by an existing pattern (strings, renames, porting finished code to another platform); clicking through an app; writing summaries.
 - haiku: only work with no reasoning about this project's code: a general fact or definition, a translation, a short message or email, a regex or one command; running builds, lint or tests and reporting the result; finding where something is defined or used (a search, not an explanation); reading one given file or log and reporting what it says, also the error that broke a build; changing one given text or value. Not haiku: "how does X work in our code" (sonnet), "why does X happen" needing a look into the code (opus), "should we do A or B" (opus).
@@ -286,7 +288,7 @@ export function parseFollows(text: string): Follows | undefined {
   return f === 'continues' || f === 'corrects' || f === 'new' ? f : undefined
 }
 
-export function parsePick(text: string, models: readonly Model[] = ALL_MODELS): Pick | null {
+export function parsePick(text: string, models: readonly Model[] = ALL_MODELS, current?: Model | ''): Pick | null {
   const w = field(text, 'where')
   const where = w === 'here' || w === 'subagent' || w === 'session' ? w : null
   const effort = asLevel(field(text, 'effort'))
@@ -295,7 +297,7 @@ export function parsePick(text: string, models: readonly Model[] = ALL_MODELS): 
   const work = field(text, 'work') === 'new' ? 'new' : 'continue'
   const note = clip(field(text, 'note'), 40)
   const follows = parseFollows(text)
-  return { where, model: asModel(field(text, 'model'), models), effort, work, why, ...(note ? { note } : {}), ...(follows ? { follows } : {}) }
+  return { where, model: asModel(field(text, 'model'), models, current), effort, work, why, ...(note ? { note } : {}), ...(follows ? { follows } : {}) }
 }
 
 export function str(v: unknown, fallback: string) {
@@ -331,7 +333,7 @@ export function switchSource(k: Switch, o: Record<string, unknown>): Source {
 
 // defaults: a platform's own defaults.
 export function optionSources(o: Record<string, unknown>, defaults: Record<string, string> = {}): Record<Option, Source> {
-  const d: Record<string, string> = { project: '', rules: '', language: 'auto', classifier: 'sonnet', ...defaults }
+  const d: Record<string, string> = { project: '', rules: '', language: 'auto', classifier: 'haiku', ...defaults }
   const cfg = toConfig({ ...defaults, ...o })
   const out = {} as Record<Option, Source>
   for (const k of OPTIONS) {

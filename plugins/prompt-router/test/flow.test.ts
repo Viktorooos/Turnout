@@ -72,7 +72,7 @@ for (const [mode, options] of Object.entries(MODES)) {
 // golden.test.tsx's five turns: the decision and accept records the flow writes, as the stats log holds them.
 test('flow log: five turns give the golden decision and accept records', () => {
   const n: Ctx = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
-  const classifier = { model: IDS.sonnet, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 }
+  const classifier = { model: IDS.haiku, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 }
   const base = { ts: NOW, platform: 'claude-code', chat: '<chat>', from: 'opus', now: 'medium' as const, classifier }
   const records: string[] = []
   let asked: Step['asked'] | null = null

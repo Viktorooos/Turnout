@@ -249,7 +249,7 @@ test('config reaches the classifier prompt and model', { options: { project: 'a 
   expect(seen.models[0]).toBe('claude-haiku-5-5')
 })
 
-test('defaults: neutral project, prompt language, sonnet', async ($: any, on: any) => {
+test('defaults: neutral project, prompt language, haiku', async ($: any, on: any) => {
   const seen = engine(on, PICK.same)
   await start($)
   await submit($, 'fix the price format')
@@ -257,7 +257,7 @@ test('defaults: neutral project, prompt language, sonnet', async ($: any, on: an
   expect(p).toMatch(/chat about a software project\./)
   expect(p).not.toMatch(/PROJECT RULES/)
   expect(p).toMatch(/in the language of the new prompt", "follows[^}]*\}$/)
-  expect(seen.models[0]).toBe('claude-sonnet-5-5')
+  expect(seen.models[0]).toBe('claude-haiku-5-5')
 })
 
 test('odd and broken classifier replies', async ($: any, on: any) => {
@@ -313,7 +313,7 @@ test('/router off, on and status', async ($: any, on: any) => {
   expect(seen.sent).toEqual(['run the tests'])
   expect(seen.prompts).toEqual([])
   const status = await $.command.run({ command: 'router', args: '' })
-  expect(status.text).toMatch(/^Prompt Router is off \(classifier sonnet, effort mode ask, model mode ask\)\./)
+  expect(status.text).toMatch(/^Prompt Router is off \(classifier haiku, effort mode ask, model mode ask\)\./)
   expect(status.text).toMatch(/Commands: \/router off, \/router on, \/router stats\./)
   const back = await $.command.run({ command: 'router', args: 'on' })
   expect(back.text).toBe('Prompt Router is on.')
@@ -981,7 +981,7 @@ test('stats: a routed first prompt and its turn are noted, priced against the mo
   await $.turn.complete(TURN_DONE)
   const [d, t] = statsLines(seen)
   expect(d).toMatchObject({ kind: 'decision', platform: 'claude-code', where: 'here', from: { model: 'opus', effort: 'medium' }, to: { model: 'haiku', effort: 'low' }, outcome: 'applied' })
-  expect(d.classifier).toEqual({ model: 'claude-sonnet-5-5', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 })
+  expect(d.classifier).toEqual({ model: 'claude-haiku-5-5', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 })
   expect(t).toMatchObject({ kind: 'turn', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', usage: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } })
   expect(t.chat).toBe(d.chat)
   await $.ui.render({ component: 'SessionMode', surface: 'terminal', props: { modes: [] } })
@@ -1684,4 +1684,18 @@ test('pickPrompt: host swaps only the chat and reply phrases', async () => {
   expect(a).toContain('in a Claude Code chat about')
   const b = pickPrompt('hello', chat, TEMPLATE, { chat: 'an OpenCode session', reply: "The assistant's last reply" })
   expect(b).toBe(a.replace('a Claude Code chat', 'an OpenCode session').replace("Claude's last reply", "The assistant's last reply"))
+})
+
+test('an unknown or unavailable model keeps the chat current model, not opus', () => {
+  const pick = (m: string) => `{"where": "here", "model": "${m}", "effort": "medium", "why": "x"}`
+  expect(parsePick(pick('gpt'), undefined, 'haiku')?.model).toBe('haiku')
+  expect(parsePick(pick('fable'), ['haiku', 'sonnet', 'opus'], 'sonnet')?.model).toBe('sonnet')
+  expect(parsePick(pick('nonsense'))?.model).toBe('sonnet')
+  expect(parsePick(pick('opus'), undefined, 'haiku')?.model).toBe('opus')
+})
+
+test('the classifier defaults to haiku and the prompt no longer leans to the higher model', () => {
+  expect(toConfig({}).classifier).toBe('haiku')
+  expect(optionSources({}).classifier.value).toBe('haiku')
+  expect(TEMPLATE).not.toContain('take the higher one')
 })
