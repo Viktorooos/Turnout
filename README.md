@@ -6,7 +6,7 @@
 
 **Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
 
-![version](https://img.shields.io/badge/version-1.0.0-blue?style=flat-square)
+![version](https://img.shields.io/badge/version-1.1.0-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-mod-d97757?style=flat-square)
 ![OpenCode](https://img.shields.io/badge/OpenCode-experimental-4b5563?style=flat-square)
@@ -139,7 +139,7 @@ One user, one month, list-price estimates, no control group. Method, ranges and 
 
 **It asks even though I set `auto`.** Options are read when a session starts: open a new chat. `/router` shows every value and where it came from.
 
-More: [docs/details.md](docs/details.md) (how it works, the pane, platforms, commands, development, more FAQ) · [docs/settings.md](docs/settings.md) (every option, your own rules, models and effort) · [docs/savings.md](docs/savings.md) (method and measured results).
+More: [docs/details.md](docs/details.md) (how it works, the pane, platforms, commands, development, more FAQ) · [docs/settings.md](docs/settings.md) (every option, your own rules, models and effort) · [docs/savings.md](docs/savings.md) (method and measured results) · [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
