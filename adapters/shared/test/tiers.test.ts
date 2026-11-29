@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { describeOptions } from '../../../plugins/prompt-router/core/router.ts'
+import { describeOptions } from '../../../plugins/turnout/core/router.ts'
 import { fromTiers, shownOptions, tierLine, tierModel, toTiers } from '../tiers.ts'
 
 test('tier names, old names and model ids map to the core model', () => {

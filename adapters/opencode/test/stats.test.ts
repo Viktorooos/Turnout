@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { agentFor } from '../notes.ts'
-import { promptKey } from '../../../plugins/prompt-router/core/router.ts'
+import { promptKey } from '../../../plugins/turnout/core/router.ts'
 import { PICK, named, ongoing, said, send, setup, tmp } from './helpers.ts'
 
 const S = 'ses_main'
@@ -13,7 +13,7 @@ const DAY = 86_400_000
 const CLASSIFIER = { tokens: { input: 1200, output: 30, reasoning: 10, cache: { read: 0, write: 0 } }, cost: 0.0042 }
 
 function stats(dir: string): any[] {
-  const path = join(dir, 'prompt-router-stats.jsonl')
+  const path = join(dir, 'turnout-stats.jsonl')
   if (!existsSync(path)) return []
   return readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
 }
@@ -168,7 +168,7 @@ test('stats: the stats tool shows today, 7 days and total, with the net saving a
     { kind: 'turn', ts: now - 3 * DAY, platform: 'opencode', chat: 'old', model: 'claude-fable-5-1', baseline: 'claude-opus-5-5', usage: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 } },
     { kind: 'turn', ts: now - 3 * DAY, platform: 'opencode', chat: 'old', model: 'gpt-5', baseline: 'claude-opus-5-5', usage: { input: 1000, output: 0, cacheRead: 0, cacheWrite: 0 }, usd: 0.01 },
   ]
-  writeFileSync(join(dir, 'prompt-router-stats.jsonl'), readFileSync(join(dir, 'prompt-router-stats.jsonl'), 'utf8') + lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  writeFileSync(join(dir, 'turnout-stats.jsonl'), readFileSync(join(dir, 'turnout-stats.jsonl'), 'utf8') + lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   const out: string = await hooks.tool.router_stats.execute({}, { sessionID: S })
   assert.match(out, /Today/)
   assert.match(out, /7 days/)
@@ -191,7 +191,7 @@ test('stats: /router stats answers with the same table', async () => {
 
 test('stats: the log drops records older than 90 days and stays under 5 MB', async () => {
   const dir = tmp()
-  const path = join(dir, 'prompt-router-stats.jsonl')
+  const path = join(dir, 'turnout-stats.jsonl')
   const now = Date.now()
   const row = (ts: number) => JSON.stringify({ kind: 'turn', ts, platform: 'opencode', chat: 'x'.repeat(200), model: 'claude-opus-5-5', baseline: 'claude-opus-5-5' })
   const old = row(now - 100 * DAY)
@@ -244,10 +244,10 @@ test('stats: the table compares with the compareWith option', async () => {
   const now = Date.now()
   const line = { kind: 'turn', ts: now - DAY, platform: 'opencode', chat: 'old', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', usage: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 } }
   const first = await setup({}, { compareWith: 'first' })
-  writeFileSync(join(first.dir, 'prompt-router-stats.jsonl'), JSON.stringify(line) + '\n')
+  writeFileSync(join(first.dir, 'turnout-stats.jsonl'), JSON.stringify(line) + '\n')
   assert.match(await first.hooks.tool.router_stats.execute({}, { sessionID: S }), /Saved .*\$3\.50/)
   const haiku = await setup({}, { compareWith: 'haiku-low' })
-  writeFileSync(join(haiku.dir, 'prompt-router-stats.jsonl'), JSON.stringify(line) + '\n')
+  writeFileSync(join(haiku.dir, 'turnout-stats.jsonl'), JSON.stringify(line) + '\n')
   const out: string = await haiku.hooks.tool.router_stats.execute({}, { sessionID: S })
   assert.doesNotMatch(out, /Saved .*\$3\.50/)
   assert.match(out, /Saved \(cheaper model\)\s+\$0\.00\s+\$0\.00\s+\$0\.00/)
@@ -308,7 +308,7 @@ test('accept: the router asked and the turn ended with the offer open, so it was
   const idle = () => hooks.event({ event: { type: 'session.idle', properties: { sessionID: S } } })
   await idle()
   assert.deepEqual(accepts(dir), [])
-  await hooks['tool.execute.before']({ tool: 'question', sessionID: S, callID: 'c1' }, { args: { questions: [{ header: 'Prompt Router', question: 'Where should this go?' }] } })
+  await hooks['tool.execute.before']({ tool: 'question', sessionID: S, callID: 'c1' }, { args: { questions: [{ header: 'Turnout', question: 'Where should this go?' }] } })
   await idle()
   await idle()
   assert.deepEqual(accepts(dir).map(a => [a.decision, a.outcome]), [[decisions(dir)[0].ts, 'declined']])

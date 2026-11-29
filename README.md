@@ -1,8 +1,8 @@
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Prompt Router: the right place, model and effort for every prompt. Measured: $103.50 saved this month after re-work." width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Turnout: the right place, model and effort for every prompt. Measured: $103.50 saved this month after re-work." width="100%"></picture>
 
-<h1>🧭 Claude Prompt Router</h1>
+<h1>🧭 Claude Turnout</h1>
 
 **Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
 
@@ -36,8 +36,8 @@ Every reply in a long chat re-reads the whole context, so a side question there 
 **Claude Code**
 
 ```
-/plugin marketplace add Viktorooos/claude-prompt-router
-/plugin install prompt-router@prompt-router
+/plugin marketplace add Viktorooos/turnout
+/plugin install turnout@turnout
 ```
 
 Open a new chat and type as usual. `/router panel` opens the pane with savings and settings. Tip: set `project` to what your chats are about ([all settings](docs/settings.md)).
@@ -45,20 +45,20 @@ Open a new chat and type as usual. `/router panel` opens the pane with savings a
 **OpenCode** *(experimental: unit-tested, not yet run live; please report what breaks)*
 
 ```bash
-git clone https://github.com/Viktorooos/claude-prompt-router.git
-node claude-prompt-router/adapters/opencode/install.ts
+git clone https://github.com/Viktorooos/turnout.git
+node turnout/adapters/opencode/install.ts
 ```
 
 Restart OpenCode, then `/router stats`.
 
-Uninstall: `claude plugin uninstall prompt-router@prompt-router`, or `install.ts --uninstall` for OpenCode.
+Uninstall: `claude plugin uninstall turnout@turnout`, or `install.ts --uninstall` for OpenCode.
 
 ## What you see
 
 When a prompt does not belong in this chat, the agent asks before it starts:
 
 ```
-╭─ Prompt Router ───────────────────────────────────────────╮
+╭─ Turnout ───────────────────────────────────────────╮
 │ Where should this go? It is an unrelated feature, so a    │
 │ fresh session fits.                                       │
 │   › New session (Sonnet · medium)      ← recommended      │
@@ -131,7 +131,7 @@ One user, one month, list-price estimates, no control group. Method, ranges and 
 
 **What if the classifier fails or times out?** The prompt runs unchanged in this chat, as if the router were off. The error goes to the mod's log.
 
-**What data is stored?** Only on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, decisions and token counts, trimmed to 90 days and 5 MB (`"stats": "off"` turns it off), and `prompt-router.log` beside it, errors and each prompt's length and pick. No prompt text, replies or file names in either. The only thing sent anywhere is the classifier call to your own model provider.
+**What data is stored?** Only on your machine: `~/.claude/mods-logs/turnout-stats.jsonl`, decisions and token counts, trimmed to 90 days and 5 MB (`"stats": "off"` turns it off), and `turnout.log` beside it, errors and each prompt's length and pick. No prompt text, replies or file names in either. The only thing sent anywhere is the classifier call to your own model provider.
 
 **It asks even though I set `auto`.** Options are read when a session starts: open a new chat. `/router` shows every value and where it came from.
 

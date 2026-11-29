@@ -31,7 +31,7 @@ Same keys on every platform, except where marked. The first value is the default
 
 ```json
 "pluginConfigs": {
-  "prompt-router@prompt-router": {
+  "turnout@turnout": {
     "options": {
       "project": "a React web app and a Node.js backend",
       "rules": "Database migrations: opus, high.",
@@ -44,7 +44,7 @@ Same keys on every platform, except where marked. The first value is the default
 
 The `/plugin` Configure dialog lists a shorter set of values (`sessionSuggestions` `ask`/`off`, `newSessionAt` `off`, `40%` … `70%`). The pane and `settings.json` take every value above.
 
-**OpenCode**, `~/.config/opencode/prompt-router.json` (written by the installer):
+**OpenCode**, `~/.config/opencode/turnout.json` (written by the installer):
 
 ```json
 {

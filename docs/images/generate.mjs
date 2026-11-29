@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ACCENT, PERIOD_LABELS, TONES, TTL_NAME, VIOLETS, WHERE_LABEL, tileSvg, tone } from '../../plugins/prompt-router/core/panel.ts'
+import { ACCENT, PERIOD_LABELS, TONES, TTL_NAME, VIOLETS, WHERE_LABEL, tileSvg, tone } from '../../plugins/turnout/core/panel.ts'
 
 const OUT = dirname(fileURLToPath(import.meta.url))
 const FONT = '-apple-system,BlinkMacSystemFont,system-ui,sans-serif' // the pane's own stack
@@ -125,7 +125,7 @@ function hero(K) {
   o += `<g clip-path="url(#heroClip)"><circle cx="980" cy="90" r="190" fill="${VIOLETS[1]}" fill-opacity="${T.glow}" filter="url(#glow)"/><circle cx="160" cy="430" r="170" fill="${TONES.calm[1]}" fill-opacity="${n(T.glow * 0.7)}" filter="url(#glow)"/></g>`
   o = `<defs><clipPath id="heroClip"><rect width="${W}" height="${H}" rx="28"/></clipPath></defs>` + o
   o += tile(60, 58, C.violet, 'route', 60)
-  o += t(140, 102, 'Claude Prompt Router', { size: 44, w: 800, ls: '-.02em' })
+  o += t(140, 102, 'Claude Turnout', { size: 44, w: 800, ls: '-.02em' })
   o += t(60, 168, 'The right place, model and effort for every prompt,', { size: 23, w: 500, fill: T.ink })
   o += t(60, 200, 'decided before the agent starts working.', { size: 23, w: 500, fill: T.mute })
   const perks = [

@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { routerPlugin } from '../prompt-router.ts'
+import { routerPlugin } from '../turnout.ts'
 
 // A stand-in for zod: every call chains, so tool args can be declared without the package.
 const z: any = new Proxy(function () {}, { get: () => z, apply: () => z })
