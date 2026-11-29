@@ -1,5 +1,7 @@
-// The only place with model prices. List prices in USD per 1M tokens from the Claude API docs
-// (2026-10-06). The cache write is the 5-minute one (1.25 × input). Haiku has a second rate card for
+// The only place with model prices. List prices in USD per 1M tokens, checked against
+// platform.claude.com/docs/en/about-claude/pricing on 2026-11-29 (test/prices.test.ts pins them).
+// The cache write is the 5-minute one (1.25 × input). Cache reads are not one ratio of the input:
+// Haiku 0.1 ×, Sonnet and Opus 0.05 ×, Fable 0.025 ×. Haiku has a second rate card for
 // prompts over 100K tokens (HAIKU_LONG). Savings built on these are estimates.
 import { knownModel } from './router.ts'
 import type { Model } from './router.ts'
@@ -11,9 +13,9 @@ export type Usage = Price
 
 export const PRICES: Record<Model, Price> = {
   haiku: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-  sonnet: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+  sonnet: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   opus: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  fable: { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+  fable: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
 }
 
 // Haiku 5.5 above 100K prompt tokens (input + cache read + cache write), Claude API docs 2026-11-03:

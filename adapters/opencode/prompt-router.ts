@@ -16,7 +16,7 @@
 //   - or opencode.json: move the shim out of plugins/ (else it loads twice) and list it there,
 //     "plugin": [["file:///Users/<you>/.config/opencode/prompt-router.ts", { ...options }]];
 //     options given this way win and the JSON file is not read.
-//   { "classifier": "standard", "effortDetection": "auto", "firstChatDetection": "ask", "project": "",
+//   { "classifier": "light", "effortDetection": "auto", "firstChatDetection": "ask", "project": "",
 //     "rules": "", "language": "auto", "notifications": "on",
 //     "models": { "light": "anthropic/claude-haiku-5-5", "standard": "anthropic/claude-sonnet-5-5",
 //                 "strong": "anthropic/claude-opus-5-5", "top": "anthropic/claude-fable-5-1" },
@@ -29,7 +29,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
 import type { Level } from '../../plugins/prompt-router/types/index.d.ts'
-import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
+import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, pickLine, bypassed, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
 import type { Chat, Config, Model, Pick, Where } from '../../plugins/prompt-router/core/router.ts'
 import { acceptRecord, declinedAtEnd, decisionRecord, finalizePick, isRouterQuestion, route, spawnAccepts } from '../../plugins/prompt-router/core/flow.ts'
 import type { Ctx } from '../../plugins/prompt-router/core/flow.ts'
@@ -424,9 +424,9 @@ export function routerPlugin(tool: ToolFn) {
       const avail = await availableModels(model)
       const c = chatOf(messages, text, now, tokens, await contextWindow(model), model, avail)
       const { reply, classifier } = await classify(text, c)
-      const parsed = parsePick(reply, avail)
+      const parsed = parsePick(reply, avail, routerModel(model))
       if (!parsed && !/"where"\s*:\s*"keep"/.test(reply)) await log('parse', 'reply could not be parsed')
-      await log('pick', `${clip(text, 60)} | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${c.isFirst} | ${clip(reply, 200)}`)
+      await log('pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${c.isFirst} | ${pickLine(reply)}`)
       // The chat's model by the router's name: a mapped id need not name its tier.
       const p = finalizePick(parsed, { cfg, tokens, window: c.window, isFirst: c.isFirst, model: routerModel(model) })
       return { p, classifier, follows: parseFollows(reply) }
@@ -441,6 +441,13 @@ export function routerPlugin(tool: ToolFn) {
     async function decide(sid: string, st: ChatState, parts: Part[]) {
       const text = typed(textOf(parts))
       if (!text || text.startsWith('/')) return
+      // "!" first: this prompt goes on as typed, with no classifier call and nothing noted.
+      const own = bypassed(text)
+      if (own !== null) {
+        const part = parts.find(p => p.type === 'text' && !p.synthetic && p.text?.includes(text))
+        if (part) part.text = (part.text ?? '').replace(text, () => own)
+        return
+      }
       st.turnLevel = null
       st.offer = null
       st.routerAsked = false
@@ -652,8 +659,9 @@ export function routerPlugin(tool: ToolFn) {
           description: 'Prompt Router: starts a new OpenCode session with the given model and effort and sends it the task. Use only after the user chose "New session" in the Prompt Router question.',
           args: { model: s.string().describe(TIER_NAMES.join(', ')), effort: s.string().describe(LEVELS.join(', ')), prompt: s.string().describe('The task, with what it needs to know'), title: s.string().optional() },
           async execute(args: { model: string; effort: string; prompt: string; title?: string }, tc?: { sessionID: string }) {
+            // An unknown tier keeps the calling chat's model, not the priciest one.
             const known = tierModel(args.model)
-            const model: Model = known || 'opus'
+            const model: Model = known || routerModel(chats.get(tc?.sessionID ?? '')?.seenModel ?? '') || 'sonnet'
             const level = asLevel(args.effort) || 'medium'
             const title = args.title?.trim() || clip(args.prompt, 50)
             const created = unwrap<{ id: string }>(await client.session.create({ body: { title } }))

@@ -2,7 +2,7 @@
 // to change, toast and record. Claude Code's semantics (hooks/register.tsx decide()) with time, tool
 // and model names passed in, so another host (OpenCode) can run the same flow.
 import type { Level } from '../types'
-import { DECIDE_OTHER, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
+import { DECIDE_OTHER, MODEL_NAMES, bigJump, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
 import type { Config, Model, Pick, Where } from './router.ts'
 import type { Accept, Decision } from './stats.ts'
 
@@ -21,9 +21,11 @@ export type Names = {
   /** The host's own "call the switch tool …" (default: Claude Code's, below). */
   switchCall?: (to: { model?: Model; effort?: Level }) => string
   /** The host's own "new session = …" step (default: Claude Code's, below). */
-  sessionThen?: (p: Pick, inApp: boolean) => string
+  sessionThen?: (p: Pick, inApp: boolean, asked?: boolean) => string
   /** The host's own "call the … tool" for a subagent on p (default: the agent tool with model and effort). */
   agentCall?: (p: Pick) => string
+  /** Appended to the toast of an effort the router set by itself: how to put it back (" · /router undo"). */
+  undo?: string
 }
 
 export const CLAUDE_CODE_NAMES: Names = {
@@ -34,6 +36,7 @@ export const CLAUDE_CODE_NAMES: Names = {
   modelName: m => MODEL_NAMES[m],
   modelId: m => MODELS[m],
   effortOf: l => NAMES[l],
+  undo: ' · /router undo',
 }
 
 export type Ctx = { cfg: Config; names: Names }
@@ -75,8 +78,11 @@ const agentCall = (n: Ctx, p: Pick) => n.names.agentCall?.(p) ?? `call the ${n.n
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const because = (p: Pick) => (p.why ? `, because: ${p.why}` : '')
 
-export function sessionThen(n: Ctx, p: Pick, inApp: boolean) {
-  if (n.names.sessionThen) return n.names.sessionThen(p, inApp)
+// asked: the user picked "New session"; without that (the auto mode) the session is only proposed as a
+// card, so the tool is never told the user asked for what they did not.
+export function sessionThen(n: Ctx, p: Pick, inApp: boolean, asked = true) {
+  if (n.names.sessionThen) return n.names.sessionThen(p, inApp, asked)
+  if (inApp && !asked) return `new session = call ${n.names.sessionTool} right away with initiation "own_initiative", context "fresh", model "${n.names.modelId(p.model)}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; it shows the user a card to start it; here, say in one line that the session is ready to start.`
   if (inApp) return `new session = call ${n.names.sessionTool} right away with initiation "user_asked", context "fresh", model "${n.names.modelId(p.model)}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went.`
   return `new session = this client cannot start one, so give the user, in a bash code block, the command to run in a new terminal: claude --model ${n.names.modelId(p.model)} --effort ${p.effort} "<the task from this message, with what it needs to know, in one line>", then stop here.`
 }
@@ -101,7 +107,7 @@ export function runAgentNote(n: Ctx, p: Pick, other?: Model) {
 }
 
 export function autoSessionNote(n: Ctx, p: Pick) {
-  return `Prompt Router: this chat is long${because(p)}, so run this prompt in a new session (${label(n, p)}) without asking. Then: ${sessionThen(n, p, true)}`
+  return `Prompt Router: this chat is long${because(p)}, so run this prompt in a new session (${label(n, p)}) without asking. Then: ${sessionThen(n, p, true, false)}`
 }
 
 export function otherNote(n: Ctx, p: Pick, from: Model, now: Level | '') {
@@ -178,13 +184,13 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask') askEffort = { now }
+      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
       else {
         apply.effort = p.effort
         changes.push(`Effort: ${names.effortOf(p.effort)}${now ? ` (was ${names.effortOf(now)})` : ''}`)
       }
     }
-    const toasts = changes.length && cfg.notifications === 'on' ? [`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}`] : []
+    const toasts = changes.length && cfg.notifications === 'on' ? [`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}${apply.effort ? names.undo ?? '' : ''}`] : []
     if (askModel || askEffort) return { note: switchNote(n, p, askModel, askEffort), apply, toasts, ...asked('here') }
     const changed = { model: apply.model ?? from, effort: apply.effort ?? now }
     return { apply, toasts, decision: { where: 'here', to: changed, outcome: 'applied', p } }

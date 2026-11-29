@@ -16,8 +16,8 @@ const MARK = '// prompt-router shim'
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 export const DEFAULT_OPTIONS = {
-  classifier: 'standard',
-  effortDetection: 'ask',
+  classifier: 'light',
+  effortDetection: 'auto',
   firstChatDetection: 'ask',
   midChatModelDetection: 'ask',
   subagentSuggestions: 'ask',

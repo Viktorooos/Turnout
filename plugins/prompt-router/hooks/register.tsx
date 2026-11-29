@@ -2,11 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, bypassed, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
-import { Pending, REFERENCE, withTranscripts, accuracyText, historyCompare, balance, balanceParts, balances, byDay, chartFor, compareLabel, PERIOD_KEYS, glance, limitRate, isReference, isRough, modelTable, unlinkedNote, parseLog, rotate, signed, statsHtml, statsText, summarize, switchedModel, usd, pctWord } from '../core/stats.ts'
+import { Pending, REFERENCE, withTranscripts, accuracyText, intervalText, historyCompare, balance, balanceParts, balances, byDay, chartFor, compareLabel, PERIOD_KEYS, glance, limitRate, isReference, isRough, modelTable, unlinkedNote, parseLog, rotate, signed, statsHtml, statsText, summarize, switchedModel, usd, pctWord } from '../core/stats.ts'
 import { CACHE_TONE, TONES, cacheCells, cacheClock, TONE_THEME, TTL_NAME, WHERE_LABEL, ago, barText, cacheBarSvg, cacheTime, cacheView, chartSpan, chartTick, clockTime, dayLabel, monthLabel, PERIOD_LABELS, PERIOD_NAMES, bigNumberSvg, contextBarSvg, costBarSvg, dayReadSvg, dotSvg, itemSvg, kTokens, ringSvg, ruleSvg, dayLineSvg, sparkText, splitBarSvg, splitBarText, stackSvg, tileSvg, tone, VIOLETS } from '../core/panel.ts'
 import type { CacheView, CardIcon } from '../core/panel.ts'
 import type { Balance, Balances, Chart, Compare, Decision, Entry, History, Period, Report, Turn, UsageScan } from '../core/stats.ts'
@@ -76,6 +76,8 @@ let seenModel = ''
 let turnLevel: Level | null = null
 // The level the mod puts on requests, and the picker level it saw when it took over.
 let hold: { level: Level; base: string } | null = null
+// The effort the router's last quiet change replaced, for /router undo ('' = nothing to undo).
+let undoTo: Level | '' = ''
 let lastEffort = ''
 // The model the mod puts on main-chat requests when the model setting could not be changed,
 // and the model the engine named when it took over.
@@ -312,7 +314,7 @@ async function runCase($: EngineInterface, k: Case, template?: string) {
   try {
     const r = await classify($, k.prompt, c, template)
     if (!r.isAnswered) return `${k.id ?? '?'}\tERROR ${r.reason}`
-    const p = parsePick(r.text, c.models)
+    const p = parsePick(r.text, c.models, knownModel(c.model))
     if (!p) return `${k.id ?? '?'}\t${/"where"\s*:\s*"keep"/.test(r.text) ? 'keep' : `UNPARSED ${clip(r.text, 120)}`}`
     // The context rule runs too, so a case can check new work in a long chat.
     const q = preferSession(p, c, c.conf)
@@ -389,12 +391,12 @@ async function pick($: EngineInterface, text: string, now: Level | ''): Promise<
   lastClassifier = used ? { model: MODELS[cfg.classifier], usage: used, ms } : null
   pickedFrom = knownModel(model) || model
   if (!baseline) baseline = model
-  const parsed = parsePick(r.text, models)
+  const parsed = parsePick(r.text, models, knownModel(model))
   lastFollows = parseFollows(r.text)
   if (!parsed && !/"where"\s*:\s*"keep"/.test(r.text)) await log($, 'parse', 'reply could not be parsed')
   const p = parsed && preferSession(allowed(parsed, cfg), { tokens, window }, cfg)
   const isFirst = !messages.some(m => m.role === 'assistant')
-  await log($, 'pick', `${clip(text, 60)} | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${clip(r.text, 200)}`)
+  await log($, 'pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${pickLine(r.text)}`)
   // The first prompt of a chat has nothing to leave: only its model and effort count.
   if (p && isFirst) return { ...p, where: 'here', first: { now: knownModel(model) } }
   const cur = knownModel(model)
@@ -450,7 +452,7 @@ function runAgentNote(p: Pick, other?: Model) {
 // sessionSuggestions auto: the chat is long, so the task goes to a new session with no question.
 function autoSessionNote(p: Pick) {
   const label = `${MODEL_NAMES[p.model]} · ${p.effort}`
-  return `Prompt Router: this chat is long${p.why ? `, because: ${p.why}` : ''}, so run this prompt in a new session (${label}) without asking. Then: ${sessionThen(p, true)}`
+  return `Prompt Router: this chat is long${p.why ? `, because: ${p.why}` : ''}, so run this prompt in a new session (${label}) without asking. Then: ${sessionThen(p, true, false)}`
 }
 
 // A prompt that stays here but fits another model: a subagent on that model, or here on the chat's
@@ -473,7 +475,10 @@ function otherAutoNote(p: Pick, from: Model, now: Level | '') {
 }
 
 // start_session is the desktop app's; in a terminal or VS Code the person opens the session.
-function sessionThen(p: Pick, inApp: boolean) {
+// asked: the user picked "New session"; without that (the auto mode) the session is only proposed as a
+// card, so start_session is never told the user asked for what they did not.
+function sessionThen(p: Pick, inApp: boolean, asked = true) {
+  if (inApp && !asked) return `new session = call start_session right away with initiation "own_initiative", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; it shows the user a card to start it; here, say in one line that the session is ready to start.`
   if (inApp) return `new session = call start_session right away with initiation "user_asked", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went.`
   return `new session = this client cannot start one, so give the user, in a bash code block, the command to run in a new terminal: claude --model ${MODELS[p.model]} --effort ${p.effort} "<the task from this message, with what it needs to know, in one line>", then stop here.`
 }
@@ -693,6 +698,13 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   if (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge') return e
   const text = typed(e.text)
   if (!text || text.startsWith('/')) return e
+  undoTo = ''
+  // "!" first: this prompt goes on as typed, with no classifier call and nothing noted.
+  const own = bypassed(text)
+  if (own !== null) {
+    const at = e.text.indexOf(text)
+    return { ...e, text: at < 0 ? own : `${e.text.slice(0, at)}${own}${e.text.slice(at + text.length)}` }
+  }
   lastPromptKey = promptKey(text)
   lastRedo = isRedo(text)
   routerAsked = false
@@ -745,15 +757,16 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask') askEffort = { now }
+      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
       else {
+        undoTo = now || 'medium'
         await applyLevel($, p.effort)
         changes.push(`Effort: ${NAMES[p.effort]}${now ? ` (was ${NAMES[now]})` : ''}`)
       }
     }
     if (changes.length && cfg.notifications === 'on') {
       try {
-        await $.ui.toast(`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}`)
+        await $.ui.toast(`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}${undoTo ? ' · /router undo' : ''}`)
       } catch {
         // The footer label still shows it.
       }
@@ -855,6 +868,13 @@ function nextCompare(part: 'model' | 'effort'): string {
   return (SWITCHES.compareWith as readonly string[]).includes(v) ? v : SWITCHES.compareWith.find(x => x.startsWith(`${model}-`)) ?? SWITCHES.compareWith[0]
 }
 
+// Whether path is inside one of dirs: absolute, with no "." or ".." step out of it.
+// shortcut: a symlink inside a dir is followed by the engine; fine for the dev-only test tool.
+function insideAny(path: unknown, dirs: string[]) {
+  if (typeof path !== 'string' || path.split(/[\\/]/).some(s => s === '..' || s === '.')) return false
+  return dirs.some(d => !!d && path.startsWith(`${d.replace(/[\\/]+$/, '')}/`))
+}
+
 // Where settings.json keeps the mod's options: the entry loadOptions reads them from.
 function optionsEntry(all: Record<string, unknown>) {
   return Object.keys(all).find(k => k.startsWith(`${NAME}@`)) ?? (NAME in all ? NAME : `${NAME}@${NAME}`)
@@ -875,13 +895,25 @@ async function saveOption($: EngineInterface, k: Option, value: string) {
       }
     } else {
       const path = `${configDir}/settings.json`
-      const text = String(await $.fs.read(path).catch(() => '{}')) || '{}'
-      const file = JSON.parse(text) as { pluginConfigs?: Record<string, { options?: Record<string, unknown> }> }
-      const all = (file.pluginConfigs ??= {})
-      const id = optionsEntry(all)
-      const entry = (all[id] ??= {})
-      entry.options = { ...entry.options, [k]: value }
-      await $.fs.write(path, `${JSON.stringify(file, null, 2)}\n`)
+      const read = async () => String(await $.fs.read(path).catch(() => '{}')) || '{}'
+      // shortcut: $.fs has no rename, so no truly atomic write; the file is read again right before
+      // the write and merged anew if another writer changed it. Upgrade when the engine offers one.
+      let text = await read()
+      for (let tries = 0; ; tries++) {
+        // A file that does not parse throws here and is never overwritten.
+        const file = JSON.parse(text) as { pluginConfigs?: Record<string, { options?: Record<string, unknown> }> }
+        const all = (file.pluginConfigs ??= {})
+        const entry = (all[optionsEntry(all)] ??= {})
+        entry.options = { ...entry.options, [k]: value }
+        const now = await read()
+        if (now !== text && tries < 3) {
+          text = now
+          continue
+        }
+        if (now !== text) throw new Error('settings.json keeps changing; not saved')
+        await $.fs.write(path, `${JSON.stringify(file, null, 2)}\n`)
+        break
+      }
     }
   } catch (err) {
     await log($, 'save option', `${k}: ${err}`)
@@ -1103,7 +1135,7 @@ export const register: Register = (on, options) => {
     lastTurnModel = ''
     manualUp = false
     await loadOptions($)
-    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, or the panel', argumentHint: '[off|on|stats|panel]' })
+    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, undo, or the panel', argumentHint: '[off|on|stats|undo|panel]' })
     await $.tool.register({
       name: 'test',
       description: 'Test the Prompt Router classifier: runs each case through the same model call as a live prompt and returns one line per case (id, where, model, effort, why).',
@@ -1135,10 +1167,10 @@ export const register: Register = (on, options) => {
               required: ['prompt'],
             },
           },
-          file: { type: 'string', description: 'Absolute path to a JSON array of cases, instead of cases' },
-          template: { type: 'string', description: 'Absolute path to a classifier prompt template with {{slots}}, instead of the built-in one' },
+          file: { type: 'string', description: 'Absolute path to a JSON array of cases, instead of cases (inside the mod log folder or the plugin folder)' },
+          template: { type: 'string', description: 'Absolute path to a classifier prompt template with {{slots}}, instead of the built-in one (inside the mod log folder or the plugin folder)' },
           runs: { type: 'number', description: 'How many times to run the whole set (1-5)' },
-          out: { type: 'string', description: 'Absolute path to write every raw result line to (TSV)' },
+          out: { type: 'string', description: 'Absolute path inside the mod log folder (~/.claude/mods-logs) to write every raw result line to (TSV)' },
         },
       },
       isDeferred: true,
@@ -1363,6 +1395,13 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: TEST_TOOL }, async ($, e) => {
     const input = e as unknown as { cases?: Case[]; file?: string; template?: string; runs?: number; out?: string }
+    // The model chooses these paths: reads only from the log or plugin folder, writes only to the log folder.
+    const logs = `${configDir}/mods-logs`
+    const bad = [
+      ...[input.file, input.template].filter(p => p !== undefined && !insideAny(p, [logs, $.plugin.root])),
+      ...(input.out !== undefined && !insideAny(input.out, [logs]) ? [input.out] : []),
+    ]
+    if (!configDir || bad.length) return { result: `Not run: ${bad.join(', ') || 'no log folder yet'} is outside ${logs} (and, for reads, ${$.plugin.root}).` }
     const raw = input.file ? (JSON.parse(String(await $.fs.read(input.file))) as Case[]) : (input.cases ?? [])
     const cases = raw.slice(0, 200)
     const template = input.template ? String(await $.fs.read(input.template)) : undefined
@@ -1392,6 +1431,13 @@ export const register: Register = (on, options) => {
     if (arg === 'off' || arg === 'on') {
       await setEnabled($, arg === 'on')
       return { text: enabled ? 'Prompt Router is on.' : 'Prompt Router is off. Turn it back on with /router on.' }
+    }
+    if (arg === 'undo') {
+      if (!undoTo) return { text: 'Nothing to undo: the router changed no effort on the last prompt.' }
+      const back = undoTo
+      undoTo = ''
+      await applyLevel($, back)
+      return { text: `Effort back to ${NAMES[back]}.` }
     }
     if (arg === 'panel' || arg === 'pane') {
       const r = await $.ui.open({ id: PANE, title: PANE_TITLE })
@@ -1426,7 +1472,7 @@ export const register: Register = (on, options) => {
         ...describeOptions(opts).map(l => `  ${l}`),
         cfgNote,
         ...(cfg.stats === 'on' ? [`Savings compared with ${compareLabel(compareNow())}${cfg.compareWith === 'history' && !history ? (historyComputing ? ' (history still being counted)' : ' (no history from before the router)') : ''}.`] : []),
-        'Commands: /router off, /router on, /router stats.',
+        'Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set). Start a prompt with ! to skip the router for it.',
         'The pane beside the chat: /router panel.',
       ].filter(Boolean).join('\n'),
     }
@@ -1522,23 +1568,26 @@ export const register: Register = (on, options) => {
     // savingsIn limit: the saving as a share of the weekly limit, once limitRate has measured it.
     const perPct = d.savings?.perPct ?? null
     const inLimit = cfg.savingsIn === 'limit' && !!perPct
-    const minus = s && money(s.balanceUsd) === 'down' ? '−' : ''
-    const usdText = s ? (money(s.balanceUsd) === 'none' ? '$0.00' : `${minus}${usd(Math.abs(s.balanceUsd))}`) : ''
+    // The headline is the net saving after re-work (balance), the gross balance only where no task was routed yet.
+    const netB = b && b.routed > 0 ? b : null
+    const net = netB ? netB.usd : s?.balanceUsd ?? 0
+    const minus = s && money(net) === 'down' ? '−' : ''
+    const usdText = s ? (money(net) === 'none' ? '$0.00' : `${minus}${usd(Math.abs(net))}`) : ''
     // You saved: the work's cost without the router (everything on the compareWith model) less its cost with it.
     const against = c ? `running every prompt on ${compareLabel(c)}` : "keeping each chat's first model"
     const withUsd = s ? s.actualUsd + s.classifierUsd : 0
     // Too little data: no priced turn, or less than a cent of work, where both figures would read $0.00 and the percent is noise.
     const few = !!s && (s.pricedTurns === 0 || s.withoutUsd < 0.01)
-    const down = !few && !!s && money(s.balanceUsd) === 'down'
+    const down = !few && !!s && money(net) === 'down'
     const savedWord = few ? 'Not enough data yet' : down ? 'The router cost more' : 'You saved'
-    const savedSub = (inLimit && !few ? 'of your weekly limit, ' : '') + (few ? 'Use the router for a few prompts and the saving shows here.' : down ? `than ${against}` : `compared with ${against}`)
+    const savedSub = (inLimit && !few ? 'of your weekly limit, ' : '') + (few ? 'Use the router for a few prompts and the saving shows here.' : `${down ? 'than' : 'compared with'} ${against}${netB ? `, after re-work${intervalText(netB) ? ` (${intervalText(netB)})` : ''}` : ''}`)
     // Why it cost more: stronger picks outweighed the cheaper ones, or the classifier ate the saving.
     const why = !down || !s ? null : s.actualUsd > s.withoutUsd
       ? 'Stronger models cost more than the cheaper ones saved. Raising the bar for a stronger model in Model & effort lowers it.'
       : 'The classifier cost more than routing saved. It pays off over longer tasks.'
-    const savedText = s && inLimit ? `${minus}${pctWord(Math.abs(s.balanceUsd) / perPct!)} %` : usdText
-    const savedColor = money(s?.balanceUsd ?? 0) === 'up' ? GREEN : MONEY_COLOR[money(s?.balanceUsd ?? 0)] ?? TONES.idle[0]
-    const savedPct = s && s.withoutUsd > 0 ? Math.round((Math.abs(s.balanceUsd) / s.withoutUsd) * 100) : 0
+    const savedText = s && inLimit ? `${minus}${pctWord(Math.abs(net) / perPct!)} %` : usdText
+    const savedColor = money(net) === 'up' ? GREEN : MONEY_COLOR[money(net)] ?? TONES.idle[0]
+    const savedPct = s && s.withoutUsd > 0 ? Math.round((Math.abs(net) / s.withoutUsd) * 100) : 0
     const chart = d.savings?.charts[panePeriod] ?? { unit: 'day' as const, points: [] }
     const days = chart.points
     const trend = days.some(x => Math.abs(x.balanceUsd) >= 0.005) && panePeriod !== 'today'
@@ -1578,7 +1627,7 @@ export const register: Register = (on, options) => {
         ? <Text key="saved-none" dimColor>{savedSub}</Text>
         : (
           <Box key="saved-v" flexDirection="column">
-            <Text bold color={MONEY_COLOR[money(s.balanceUsd)]}>{savedText}</Text>
+            <Text bold color={MONEY_COLOR[money(net)]}>{savedText}</Text>
             <Text dimColor>{savedSub}</Text>
             {inLimit ? <Text dimColor>{`${usdText} at list price`}</Text> : null}
             {why ? <Text dimColor>{why}</Text> : null}
@@ -1602,7 +1651,7 @@ export const register: Register = (on, options) => {
               <Box flexGrow={1} flexShrink={1} minWidth={0} hover={inLimit ? { scope: 'saved-num', backgroundColor: '#00000000' } : undefined}>
                 <Svg source={bigNumberSvg(savedText, savedColor, px, 44)} alt={`${savedWord}: ${savedText}${inLimit ? ` (${usdText})` : ''}`} height={56} />
               </Box>
-              {inLimit ? <Box key="saved-usd" flexShrink={0} display="none" hover={{ scope: 'saved-num', display: 'flex' }}><Text bold color={savedColor}>{`${usdText} at list price`}</Text></Box> : savedPct ? <Box flexShrink={0}><Text bold color={savedColor}>{`${savedPct} % ${money(s.balanceUsd) === 'down' ? 'more' : 'less'}`}</Text></Box> : null}
+              {inLimit ? <Box key="saved-usd" flexShrink={0} display="none" hover={{ scope: 'saved-num', display: 'flex' }}><Text bold color={savedColor}>{`${usdText} at list price`}</Text></Box> : savedPct ? <Box flexShrink={0}><Text bold color={savedColor}>{`${savedPct} % ${money(net) === 'down' ? 'more' : 'less'}`}</Text></Box> : null}
             </Box>
             <Svg source={costBarSvg(withUsd, s.withoutUsd)} alt={`With router ${usd(withUsd)} of ${usd(s.withoutUsd)} without`} height={10} />
             {why ? <Text dimColor>{why}</Text> : null}
@@ -1616,7 +1665,7 @@ export const register: Register = (on, options) => {
       ) : null,
       trend ? (
         <Box key="saved-trend" flexDirection="column" gap={0} width="100%">
-          <Text dimColor>{`Saved per ${chart.unit}, ${chartSpan(panePeriod, days)}`}</Text>
+          <Text dimColor>{`Saved per ${chart.unit} before re-work, ${chartSpan(panePeriod, days)}`}</Text>
           {/* The period's readout stays; a hovered day's numbers show in the two rows kept for them
               below it. A hover can reveal or recolor but not hide (a transparent color does not
               apply), so the day's numbers cannot take the period's place. */}
@@ -1797,7 +1846,7 @@ export const register: Register = (on, options) => {
       { key: 'enabled', icon: 'route', name: 'Router', what: 'Picks the cheapest model and effort that can handle each prompt.', values: same(['on', 'off']), now: () => (enabled ? 'on' : 'off'), pick: v => setEnabled($, v === 'on') },
       opt('firstChatDetection', 'spark', 'Model for a new chat', 'On your first prompt, suggests a better model. Ask: you confirm. Auto: it just switches.'),
       opt('midChatModelDetection', 'swap', 'Model mid-chat', 'When a later prompt needs a different model, offers to switch or to hand it to a subagent.'),
-      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt.'),
+      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt. Auto: one level by itself, with a note (/router undo puts it back); two or more levels are asked. Ask: you confirm every change.'),
       opt('subagentSuggestions', 'branch', 'Subagents', 'Sends a side task to a cheaper subagent instead of switching this chat.'),
       {
         key: 'newSessionAt',
@@ -1811,11 +1860,11 @@ export const register: Register = (on, options) => {
           await saveOption($, 'newSessionAt', v)
         },
       },
-      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: it starts by itself when the chat reaches the share. Off: never.'),
+      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: once the chat reaches the share, no question; Claude offers a session card you start with one click. An unrelated task is still asked. Off: never.'),
       opt('notifications', 'bell', 'Notifications', 'Shows a short note when the router changes something.'),
     ]
     const more: Setting[] = [
-      opt('classifier', 'cpu', 'Decided by', 'The model that reads your prompt and decides. Haiku is cheaper, Sonnet more accurate.',
+      opt('classifier', 'cpu', 'Decided by', 'The model that reads your prompt and decides. Haiku (default) is cheaper and faster, Sonnet a little more accurate.',
         same(CLASSIFIERS.filter(x => x !== 'opus' || cfg.classifier === 'opus'))),
       { key: 'compareModel', icon: 'scale', name: 'Savings compared with', what: 'What "You saved" is measured against.', values: COMPARE_MODELS.map(m => [m, m === 'first' ? 'first model' : m] as const), now: () => cfg.compareWith.split('-')[0] ?? 'first', pick: m => saveOption($, 'compareWith', compareValue(m, cfg.compareWith.split('-')[1] ?? '')) },
       ...(cm === 'first' || cm === 'history' ? [] : [{ key: 'compareEffort', icon: 'gauge', name: 'at effort', what: '', values: same(COMPARE_EFFORTS), now: () => cfg.compareWith.split('-')[1] ?? '', pick: (l: string) => saveOption($, 'compareWith', compareValue(cfg.compareWith.split('-')[0] ?? 'first', l)) }]),

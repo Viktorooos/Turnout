@@ -180,7 +180,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task"
+      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "haiku",
@@ -192,7 +192,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Effort: High (was Medium), fits the task"
+      "Effort: High (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "high"
@@ -214,7 +214,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Effort: Low (was Medium), fits the task"
+      "Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "low"
@@ -248,17 +248,6 @@ export default {
     ],
     "toasts": [],
     "sets": []
-  },
-  "auto-here-max": {
-    "sent": [
-      "run the whole test suite and tell me what fails"
-    ],
-    "toasts": [
-      "Effort: Max (was Medium), fits the task"
-    ],
-    "sets": [
-      "max"
-    ]
   },
   "auto-here-mid-turn": {
     "sent": [
@@ -362,7 +351,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task"
+      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "haiku",
@@ -374,7 +363,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Effort: High (was Medium), fits the task"
+      "Effort: High (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "high"
@@ -396,7 +385,7 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Effort: Low (was Medium), fits the task"
+      "Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
       "low"
@@ -434,17 +423,6 @@ export default {
       "Subagent: Sonnet · Medium, fits the task"
     ],
     "sets": []
-  },
-  "auto-mid-ask-here-max": {
-    "sent": [
-      "run the whole test suite and tell me what fails"
-    ],
-    "toasts": [
-      "Effort: Max (was Medium), fits the task"
-    ],
-    "sets": [
-      "max"
-    ]
   },
   "auto-mid-ask-here-mid-turn": {
     "sent": [
@@ -728,15 +706,6 @@ export default {
     "toasts": [],
     "sets": []
   },
-  "auto-quiet-here-max": {
-    "sent": [
-      "run the whole test suite and tell me what fails"
-    ],
-    "toasts": [],
-    "sets": [
-      "max"
-    ]
-  },
   "auto-quiet-here-mid-turn": {
     "sent": [
       "run the whole test suite and tell me what fails"
@@ -823,6 +792,39 @@ export default {
         "run the whole test suite and tell me what fails",
         "",
         "[ACTION FIRST, before any other step: call the AskUserQuestion tool (header \"Prompt Router\", the question \"Where should this go?\" with the reason in one sentence) with the options \"New session (Opus · medium)\", \"Subagent (Opus · medium)\", \"Do it here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Prompt Router suggests running this prompt in a new session (Opus · medium), because: fits the task, chat at 75% of context. This chat currently runs at effort medium. Then: new session = call start_session right away with initiation \"user_asked\", context \"fresh\", model \"claude-opus-5-5\", effort \"medium\", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went. Subagent = call the Agent tool with model \"opus\" and effort \"medium\" and have it return only a short result. \"Do it here\" = continue normally.]"
+      ]
+    ],
+    "toasts": [],
+    "sets": []
+  },
+  "auto-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Prompt Router suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (header \"Prompt Router\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__prompt-router__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__prompt-router__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
+      ]
+    ],
+    "toasts": [],
+    "sets": []
+  },
+  "auto-mid-ask-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Prompt Router suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (header \"Prompt Router\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__prompt-router__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__prompt-router__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
+      ]
+    ],
+    "toasts": [],
+    "sets": []
+  },
+  "auto-quiet-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Prompt Router suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (header \"Prompt Router\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__prompt-router__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__prompt-router__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
       ]
     ],
     "toasts": [],

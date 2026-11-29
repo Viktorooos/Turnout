@@ -35,12 +35,14 @@ export function compareTarget(v: string): { model: Model; effort: Level } | null
 
 // One switch per feature; the first value of each is the default.
 export const SWITCHES = {
-  effortDetection: ['ask', 'auto', 'off'],
+  // auto: a one-level change is set with a toast; a jump of two or more levels is asked (bigJump).
+  effortDetection: ['auto', 'ask', 'off'],
   firstChatDetection: ['ask', 'auto', 'off'],
   midChatModelDetection: ['ask', 'auto', 'off'],
   // auto: the suggested subagent runs right away, with no "Where should this go?" (one line tells the user).
   subagentSuggestions: ['ask', 'auto', 'off'],
-  // auto: a chat that reached newSessionAt starts the new session right away, with no question.
+  // auto: a chat that reached newSessionAt gets no question; Claude Code offers a session card
+  // (initiation own_initiative), OpenCode starts the session itself.
   sessionSuggestions: ['ask', 'auto', 'off'],
   // In a chat past this share of its model's context window, any prompt that would stay here is
   // offered as a new session (every reply here re-reads the whole context).
@@ -60,7 +62,7 @@ export const SWITCHES = {
 export type Switch = keyof typeof SWITCHES
 
 // The classifier models; the first is the default.
-export const CLASSIFIERS = ['sonnet', 'haiku', 'opus'] as const
+export const CLASSIFIERS = ['haiku', 'sonnet', 'opus'] as const
 
 type Switches = { [K in Switch]: (typeof SWITCHES)[K][number] }
 
@@ -153,17 +155,42 @@ export function quickReply(text: string): boolean {
   return words.every(w => QUICK_WORDS.has(w) || /^\d{1,3}$/.test(w) || /^\p{L}$/u.test(w))
 }
 
-// A model the router may offer: an unknown or unavailable one falls back to Opus.
-export function asModel(v: unknown, models: readonly Model[] = ALL_MODELS): Model {
+// An effort change of two or more levels (medium → xhigh, high → low): asked even in the auto mode.
+// An unknown current effort counts as medium.
+export function bigJump(now: Level | '', to: Level) {
+  return Math.abs(LEVELS.indexOf(to) - LEVELS.indexOf(now || 'medium')) >= 2
+}
+
+// A prompt that starts with "!" skips the router once; the text it goes on with, or null.
+export function bypassed(text: string) {
+  return text.startsWith('!') && !text.startsWith('!!') ? text.slice(1).trimStart() : null
+}
+
+// A model the router may offer: an unknown or unavailable one keeps the chat's current model
+// (a router unsure of itself should not pick the priciest one); with no current model, sonnet.
+export function asModel(v: unknown, models: readonly Model[] = ALL_MODELS, current?: Model | ''): Model {
   const m = knownModel(v)
-  return m && models.includes(m) ? m : 'opus'
+  if (m && models.includes(m)) return m
+  return current && models.includes(current) ? current : models.includes('sonnet') ? 'sonnet' : models[0] ?? 'sonnet'
 }
 
 // What the person typed: the app puts its own blocks (<system-reminder>…) before it, at times
 // tens of thousands of characters, which would push the prompt out of what the classifier reads.
+// The router's own note on an earlier prompt ("\n\n[Prompt Router: …]" or "[ACTION FIRST …]") goes too,
+// so the classifier does not read it as the person's words.
 export function typed(text: string) {
-  return text.replace(/<system-reminder>[\s\S]*?(?:<\/system-reminder>|$)/g, '').trim()
+  return text
+    .replace(/<system-reminder>[\s\S]*?(?:<\/system-reminder>|$)/g, '')
+    .replace(/\n\n\[(?:Prompt Router|ACTION FIRST)[\s\S]*\]\s*$/, '')
+    .trim()
 }
+
+// Chat text put between <first>/<recent>/<reply>/<prompt> tags: it cannot open or close one.
+const fenced = (s: string) => s.replace(/<(\/?)(first|recent|reply|prompt)>/gi, '‹$1$2›')
+
+// The classifier's own words that go back to the agent: no brackets, braces, tags or line breaks,
+// so a reply steered by injected text cannot close the router's note or add an instruction block.
+const plain = (s: string) => s.replace(/[[\]{}<>`]/g, '').replace(/\s+/g, ' ').trim()
 
 export function clip(s: string, n: number) {
   const t = s.replace(/\s+/g, ' ').trim()
@@ -186,7 +213,7 @@ WHERE
 - session: unrelated to this chat (a new topic, another feature, a task that ends in its own branch or PR, or anything unrelated at all once the chat is over 60k tokens), or long mechanical work better done with a fresh context on a cheaper model. Pick session only when you are fairly sure; if unsure, here.
 
 {{model_head}}
-Judge the work needed to answer, not the length of the prompt or of the answer, and not whether code changes. Go down the list and take the first that fits. If torn between two of opus, sonnet and haiku, take the higher one.{{fable}}
+Judge the work needed to answer, not the length of the prompt or of the answer, and not whether code changes. Go down the list and take the first that fits.{{fable}}
 - opus: new logic, architecture, debugging or finding why something in this project misbehaves or does not happen, code review, judging a design choice or trade-off, anything risky (money, user data, security, auth, rewriting git history, force pushes, deleting data or anything else hard to undo). Also opus when the work is open-ended or its size is unclear.
 - sonnet: explaining how something in this project's code works or what it checks (reading several files and connecting them), even when short and with no code changes; mechanical edits by an existing pattern (strings, renames, porting finished code to another platform); clicking through an app; writing summaries.
 - haiku: only work with no reasoning about this project's code: a general fact or definition, a translation, a short message or email, a regex or one command; running builds, lint or tests and reporting the result; finding where something is defined or used (a search, not an explanation); reading one given file or log and reporting what it says, also the error that broke a build; changing one given text or value. Not haiku: "how does X work in our code" (sonnet), "why does X happen" needing a look into the code (opus), "should we do A or B" (opus).
@@ -263,10 +290,10 @@ export function pickPrompt(text: string, c: Chat, template = TEMPLATE, host = HO
     model: c.model || 'unknown',
     effort: c.now || 'unknown',
     tokens: c.tokens ? `${Math.round(c.tokens / 1000)}k tokens` : 'unknown',
-    first: clip(c.first, 400) || '(none)',
-    recent: c.recent.map(t => `- ${clip(t, 200)}`).join('\n') || '(none)',
-    reply: clip(c.reply, 600) || '(none)',
-    prompt: text.slice(0, 4000),
+    first: fenced(clip(c.first, 400)) || '(none)',
+    recent: c.recent.map(t => `- ${fenced(clip(t, 200))}`).join('\n') || '(none)',
+    reply: fenced(clip(c.reply, 600)) || '(none)',
+    prompt: fenced(text.slice(0, 4000)),
     lang,
     // Asked only when preferSession may use it, so a short chat's prompt stays as it was.
     note: share ? `, "note": "the words chat at ${share}% of context, in ${lang}"` : '',
@@ -280,22 +307,25 @@ export function field(text: string, name: string) {
   return new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`).exec(text)?.[1] ?? ''
 }
 
+// The classifier's answer for the log: its choices only, never the prompt's or the reply's words.
+export const pickLine = (text: string) => ['where', 'model', 'effort', 'follows'].map(k => `${k} ${field(text, k) || '?'}`).join(' ')
+
 // How the prompt relates to the last answer; read from any reply, also a keep one.
 export function parseFollows(text: string): Follows | undefined {
   const f = field(text, 'follows')
   return f === 'continues' || f === 'corrects' || f === 'new' ? f : undefined
 }
 
-export function parsePick(text: string, models: readonly Model[] = ALL_MODELS): Pick | null {
+export function parsePick(text: string, models: readonly Model[] = ALL_MODELS, current?: Model | ''): Pick | null {
   const w = field(text, 'where')
   const where = w === 'here' || w === 'subagent' || w === 'session' ? w : null
   const effort = asLevel(field(text, 'effort'))
   if (!where || !effort) return null
-  const why = clip(field(text, 'why').replace(/\s*[—–]\s*/g, ', '), 90)
+  const why = clip(plain(field(text, 'why').replace(/\s*[—–]\s*/g, ', ')), 90)
   const work = field(text, 'work') === 'new' ? 'new' : 'continue'
-  const note = clip(field(text, 'note'), 40)
+  const note = clip(plain(field(text, 'note')), 40)
   const follows = parseFollows(text)
-  return { where, model: asModel(field(text, 'model'), models), effort, work, why, ...(note ? { note } : {}), ...(follows ? { follows } : {}) }
+  return { where, model: asModel(field(text, 'model'), models, current), effort, work, why, ...(note ? { note } : {}), ...(follows ? { follows } : {}) }
 }
 
 export function str(v: unknown, fallback: string) {
@@ -331,7 +361,7 @@ export function switchSource(k: Switch, o: Record<string, unknown>): Source {
 
 // defaults: a platform's own defaults.
 export function optionSources(o: Record<string, unknown>, defaults: Record<string, string> = {}): Record<Option, Source> {
-  const d: Record<string, string> = { project: '', rules: '', language: 'auto', classifier: 'sonnet', ...defaults }
+  const d: Record<string, string> = { project: '', rules: '', language: 'auto', classifier: 'haiku', ...defaults }
   const cfg = toConfig({ ...defaults, ...o })
   const out = {} as Record<Option, Source>
   for (const k of OPTIONS) {

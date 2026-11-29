@@ -1,71 +1,61 @@
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Prompt Router: the right place, model and effort for every prompt. Measured: $270.93 saved this month, 6.5 % less." width="100%"></picture>
-
 <h1>🧭 Claude Prompt Router</h1>
 
-**The right place, model and effort for every prompt, decided before the agent starts.**
+**Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
 
 ![version](https://img.shields.io/badge/version-1.0.0-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-mod-d97757?style=flat-square)
-![OpenCode](https://img.shields.io/badge/OpenCode-plugin-4b5563?style=flat-square)
-![local only](https://img.shields.io/badge/stats-local_only-6b7280?style=flat-square)
-
-[Why](#why) •
-[Features](#features) •
-[Quick start](#quick-start) •
-[How it works](#how-it-works) •
-[The pane](#the-pane) •
-[Settings](#settings) •
-[Measured results](#measured-results) •
-[Savings](#savings) •
-[Compared](#compared) •
-[Platforms](#platforms) •
-[Commands](#commands) •
-[Development](#development) •
-[FAQ](#faq)
+![OpenCode](https://img.shields.io/badge/OpenCode-experimental-4b5563?style=flat-square)
 
 </div>
 
----
+**What it costs:** one Haiku call per prompt, about **$0.0005** and a median **3.2 s** wait (90th percentile 4.4 s). Plain replies like *yes*, *ok* or *option 2* skip the call.
+**What it saved:** **+$104** in the author's month after re-work (95 %: +$45 to +$165), $235 (5.9 %) before it. One user, list prices, details [below](#measured-results).
 
-<a id="why"></a>
-## 💡 Why
+<!-- TODO: record docs/images/demo.gif (about 20 s: type a prompt unrelated to the chat, the "Where should this go?" dialog appears, pick "New session") -->
+![The "Where should this go?" dialog](docs/images/demo.gif)
 
-Every reply in a long chat re-reads the whole context, so a side question there costs more than it should.
-Opus on a rename wastes money, Haiku on a race condition wastes time.
-The router makes one small classifier call per prompt and tells the agent where the prompt belongs and which model and effort it needs.
+## Why
 
-| 🔀 Where | 🧠 Model | 🎚️ Effort | 🙋 You decide |
-| :---: | :---: | :---: | :---: |
-| this chat, a subagent or a new session | Haiku, Sonnet, Opus, Fable for the rare hardest case | low, medium, high, xhigh, max | a question first, or `auto` |
+Every reply in a long chat re-reads the whole context, so a side question there costs more than it should. Opus on a rename wastes money, Haiku on a race condition wastes time. The router makes one small classifier call per prompt and tells the agent where the prompt belongs and which model and effort it needs:
 
-<a id="features"></a>
-## ✨ Features
+- **Where:** stays here, goes to a subagent (short result back, context stays small) or to a new session (unrelated work, or the chat is full).
+- **Model:** Haiku, Sonnet, Opus, Fable for the rare hardest case. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
+- **Effort:** low to max, judged per prompt. A one-level change is made for you with a toast (`/router undo` puts it back); a bigger jump is asked first.
+- **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. Start a prompt with `!` to skip the router for it.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/features-dark.svg"><img src="docs/images/features-light.svg" alt="Nine features: routes every prompt, picks model and effort, never breaks your cache, watches the context, shows what it saved, cache countdown, a pane beside the chat, no call for plain replies, local with your rules" width="100%"></picture>
+## Install
 
-<a id="quick-start"></a>
-## 🚀 Quick start
+**Claude Code**
 
-| | 🟠 Claude Code | 🔵 OpenCode |
-| --- | --- | --- |
-| **1. Install** | `/plugin marketplace add Viktorooos/claude-prompt-router`<br>`/plugin install prompt-router@prompt-router` | `git clone https://github.com/Viktorooos/claude-prompt-router.git`<br>`node claude-prompt-router/adapters/opencode/install.ts` |
-| **2. Start** | Open a new chat | Restart OpenCode |
-| **3. See it** | `/router panel` | `/router stats` |
-| **Options** | the pane, `/plugin` → prompt-router → Configure, or `~/.claude/settings.json` | `~/.config/opencode/prompt-router.json` |
-| **Uninstall** | `claude plugin uninstall prompt-router@prompt-router` | `node claude-prompt-router/adapters/opencode/install.ts --uninstall` |
+```
+/plugin marketplace add Viktorooos/claude-prompt-router
+/plugin install prompt-router@prompt-router
+```
 
-Options are read when a session starts. After a change, open a **new chat**.
+Open a new chat and type as usual. `/router panel` opens the pane with savings and settings. Tip: set `project` to what your chats are about ([all settings](docs/settings.md)).
 
-Then type as usual. When a prompt does not belong in this chat, the agent asks before it starts:
+**OpenCode** *(experimental: unit-tested, not yet run live; please report what breaks)*
+
+```bash
+git clone https://github.com/Viktorooos/claude-prompt-router.git
+node claude-prompt-router/adapters/opencode/install.ts
+```
+
+Restart OpenCode, then `/router stats`.
+
+Uninstall: `claude plugin uninstall prompt-router@prompt-router`, or `install.ts --uninstall` for OpenCode.
+
+## What you see
+
+When a prompt does not belong in this chat, the agent asks before it starts:
 
 ```
 ╭─ Prompt Router ───────────────────────────────────────────╮
 │ Where should this go? It is an unrelated feature, so a    │
 │ fresh session fits.                                       │
-│                                                           │
 │   › New session (Sonnet · medium)      ← recommended      │
 │     Subagent (Haiku · low)                                │
 │     Do it here (Low)                                      │
@@ -73,355 +63,57 @@ Then type as usual. When a prompt does not belong in this chat, the agent asks b
 ╰───────────────────────────────────────────────────────────╯
 ```
 
-With `auto` it just acts and says so in one line:
+A one-level effort change needs no question: `Effort: Low (was Medium), small follow-up to the last fix · /router undo`.
 
-```
-Effort: Low (was Medium), small follow-up to the last fix
-```
+## Compared
 
-Tip: set `project` to what your chats are about, so the classifier fits your work.
+From each project's README, November 2026. Corrections welcome.
 
-<a id="how-it-works"></a>
-## 🧩 How it works
+| | This router | [claude-router](https://github.com/alexei-led/claude-router) | [claude-code-router](https://github.com/musistudio/claude-code-router) | [workweave/router](https://github.com/workweave/router) | [NadirClaw](https://github.com/doramirdor/NadirClaw) |
+| --- | --- | --- | --- | --- | --- |
+| Runs as | Claude Code mod, OpenCode plugin | Claude Code plugin | local gateway | proxy, self-hosted or hosted | local proxy |
+| Model per prompt | ✅ | ✅ | by your rules | ✅ | ✅ |
+| Effort per prompt | ✅ | ✅ | — | — | — |
+| Chat / subagent / new session | ✅ | — | — | — | — |
+| Other providers | OpenCode only | via a separate proxy | ✅ many | ✅ | ✅ many |
+| Classifier | Haiku call, ~3.2 s | LLM call or local Ollama | rules, no classifier | HMM, embeddings | local embeddings, ~10 ms |
+| Savings | measured per task, re-work counted | estimated, not measured | per-request cost | — | `nadirclaw savings` |
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg"><img src="docs/images/how-it-works-light.svg" alt="Your prompt goes to the classifier, one small call per prompt. It is kept as is, stays here, goes to a subagent or to a new session. ask: you pick. auto: applied, with a short notice." width="100%"></picture>
-
-| Decision | When |
-| --- | --- |
-| **keep** | An approval or an answer to the agent's question. Nothing changes. |
-| **here** | Builds on what this chat read or changed, is trivial, or the chat is still small. Maybe a new effort. |
-| **subagent** | A self-contained read, search, build or test run whose short result is needed here. |
-| **session** | Unrelated to this chat, or long mechanical work. In a chat over 60k tokens, even a trivial unrelated task. |
-
-- **No call for plain replies.** Up to five yes / no / ok / thanks / go on words (English, Czech, Spanish, German, French), `option 2`, a number or a letter pass with no classifier call. Slash commands pass too.
-- **The cache stays intact.** The chat's model is set only on its first prompt. Later, a prompt that fits another model is offered as **Subagent (model · effort)** or **Stay here**, where only the effort is judged.
-- **The classifier sees** your typed text, the chat's first and last few prompts, the start of the agent's last reply, the model, effort and context size.
-
-<details>
-<summary><b>Models and tiers</b></summary>
-
-The router thinks in four tiers. Claude Code maps them to Claude models; in OpenCode the mapping is yours, from any provider.
-
-| Tier | Claude Code | For | Price in / out per 1M | OpenCode default |
-| --- | --- | --- | --- | --- |
-| `light` | Haiku | Running, reading, searching, short answers | $0.10 / $0.50 | `anthropic/claude-haiku-5-5` |
-| `standard` | Sonnet | Mechanical edits by an existing pattern | $2 / $10 | `anthropic/claude-sonnet-5-5` |
-| `strong` | Opus | New logic, debugging, review, anything risky | $4 / $20 | `anthropic/claude-opus-5-5` |
-| `top` | Fable | Only where Opus at high effort is likely not enough | $10 / $50 | `anthropic/claude-fable-5-1` |
-
-<a id="fable"></a>
-Fable is rare on purpose: a new architecture across several layers, a hard concurrency or security problem, a bug two fixes failed to solve, or a deep analysis where a wrong conclusion is costly. Never an everyday feature, a review, payments or a known migration. It is offered only when your platform has it.
-
-</details>
-
-<details>
-<summary><b>Effort levels</b></summary>
-
-| Level | For |
-| --- | --- |
-| **low** | Simple work |
-| **medium** | The default |
-| **high** | Where a hidden mistake costs money, data or trust |
-| **xhigh** | Long critical work you hand off |
-| **max** | Only when you ask for it, or a one-off irreversible step with a very high cost of a mistake |
-
-Words like *important* or *carefully* never raise it beyond **high** on their own.
-
-</details>
-
-<a id="the-pane"></a>
-## 🪟 The pane
-
-`/router panel` opens it beside the chat (or set `openPane: on`). In a terminal you get a text version. It updates after every reply. Claude Code only. The savings in the pictures are the author's measured November 2026 (see [Measured results](#measured-results)), the rest is sample data from [`docs/images/generate.mjs`](docs/images/generate.mjs).
-
-<table>
-<tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-saved-cache-dark.svg"><img src="docs/images/pane-saved-cache-light.svg" alt="You saved $270.93 this month, 6.5 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-this-chat-dark.svg"><img src="docs/images/pane-this-chat-light.svg" alt="This chat: model, effort and context fill; What you got: tokens kept out, cheaper picks, weekly limit" width="100%"></picture></td>
-</tr>
-<tr>
-<td valign="top"><b>You saved</b> for Today, 7 days, This month, Last month or Total, with a per-day line (red on a day in the minus). <b>Continue here</b> counts down the chat's cache and shows the next message's price warm or lapsed.</td>
-<td valign="top"><b>This chat</b>: model, effort, context fill with a tick where a new session is asked for, last reply and session cost. <b>What you got</b>: tokens kept out by subagents, cheaper picks, the weekly limit measured from the app's rate limit.</td>
-</tr>
-<tr>
-<td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-settings-a-dark.svg"><img src="docs/images/pane-settings-a-light.svg" alt="Settings: Router on or off, and Model and effort" width="100%"></picture></td>
-<td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-settings-b-dark.svg"><img src="docs/images/pane-settings-b-light.svg" alt="Settings: Session and More settings" width="100%"></picture></td>
-</tr>
-<tr>
-<td colspan="2"><b>Settings</b>: every option, grouped (Router, Model &amp; effort, Session, More settings), each with one line and the recommended value. Saved into the mod's options; applies to a new chat.</td>
-</tr>
-<tr>
-<td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-details-dark.svg"><img src="docs/images/pane-details-light.svg" alt="Details: router balance, decisions right with a 95 % range, where tasks went" width="100%"></picture></td>
-<td valign="top"><b>Details</b>: the per-task <a href="#balance">balance</a> (negative in red), <b>Decisions right</b> with its 95 % Wilson range, and <b>Where tasks went</b> per model with the cost per task.</td>
-</tr>
-</table>
-
-<a id="settings"></a>
-## ⚙️ Settings
-
-Same keys on every platform, except where marked. The first value is the default. **Rec.** is what the pane recommends.
-
-| Option | Values (default first) | Rec. | What it does |
-| --- | --- | --- | --- |
-| `project` | text, empty | set it | What your chats are about. Empty: a software project. |
-| `rules` | text, empty | | Your own routing rules. They win over the built-in ones. |
-| `language` | `auto`, or a language name | | Language of the reason and the questions. `auto`: each prompt's language. |
-| `classifier` | `sonnet`, `haiku`, `opus` (OpenCode: `standard`, `light`, `strong`) | `haiku` | The model that makes the call on every prompt. Haiku measured: about $0.0005 and 3.2 s per prompt (see [Measured results](#measured-results)). |
-| `effortDetection` | `ask`, `auto`, `off` | `ask` | The effort for a prompt that stays here. |
-| `firstChatDetection` | `ask`, `auto`, `off` | `ask` | The model on a new chat's first prompt. |
-| `midChatModelDetection` | `ask`, `auto`, `off` | `ask` | A later prompt that fits another model. `ask`: Subagent or Stay here. `auto`: the agent picks and says which. |
-| `subagentSuggestions` | `ask`, `auto`, `off` | `ask` | A self-contained task. `auto`: the subagent starts right away. `off`: stays here. |
-| `sessionSuggestions` | `ask`, `auto`, `off` | `ask` | An unrelated task or a full chat. `auto`: a chat past `newSessionAt` starts the session itself (desktop app, OpenCode). |
-| `newSessionAt` | `50%`, `10%` … `100%` in steps of 10 | `50%` | Past this share of the context window, any prompt that would stay here is offered as a new session. |
-| `notifications` | `on`, `off` | `on` | A toast after an automatic change, and a footer label in Claude Code. |
-| `stats` | `on`, `off` | | Claude Code. Logs decisions and token use for the [savings](#savings). |
-| `openPane` | `off`, `on` | `off` | Claude Code. Opens the pane when a session starts. |
-| `compareWith` | `first`, `<model>-<effort>`, `history` | `first` | What the savings are measured against. `history` is Claude Code only. |
-| `savingsIn` | `limit`, `money` | `limit` | Claude Code. The saving as a share of your weekly limit, or dollars. |
-
-`/router` shows every option, its value and where it came from.
-
-<details>
-<summary><b>Where options live, and examples</b></summary>
-
-**Claude Code**, `~/.claude/settings.json`:
-
-```json
-"pluginConfigs": {
-  "prompt-router@prompt-router": {
-    "options": {
-      "project": "a React web app and a Node.js backend",
-      "rules": "Database migrations: opus, high.",
-      "effortDetection": "auto",
-      "firstChatDetection": "auto"
-    }
-  }
-}
-```
-
-The `/plugin` Configure dialog lists a shorter set of values (`sessionSuggestions` `ask`/`off`, `newSessionAt` `off`, `40%` … `70%`). The pane and `settings.json` take every value above.
-
-**OpenCode**, `~/.config/opencode/prompt-router.json` (written by the installer):
-
-```json
-{
-  "classifier": "standard",
-  "effortDetection": "ask",
-  "newSessionAt": "50%",
-  "models": { "light": "anthropic/claude-haiku-5-5", "standard": "anthropic/claude-sonnet-5-5", "strong": "anthropic/claude-opus-5-5", "top": "anthropic/claude-fable-5-1" },
-  "variants": { "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" }
-}
-```
-
-| OpenCode key | What it does |
-| --- | --- |
-| `models` | `provider/model` per tier, any provider, mixed if you like |
-| `variants` | The model variant per effort level; `""` uses the model's default |
-| `timeoutMs` | The classifier's time limit, plugin options in `opencode.json` only (default 20000) |
-
-Instead of the JSON file you can list the shim in `opencode.json` with its options. Move it out of `plugins/` first, or it loads twice.
-
-</details>
-
-<details>
-<summary><b>Your own rules</b></summary>
-
-`rules` is plain text appended to the classifier's prompt. Write it like a note to a colleague:
-
-```
-Database migrations: opus, high.
-Payments, vouchers, auth: opus, high.
-Copy changes on the marketing site: haiku, low.
-```
-
-Name the tier either way: `haiku`/`sonnet`/`opus`/`fable` or `light`/`standard`/`strong`/`top`.
-
-</details>
-
-<details>
-<summary><b>No questions at all, and old option names</b></summary>
-
-- No questions about effort or model: `effortDetection` and `firstChatDetection` `auto`, `midChatModelDetection` `off`. To stop "Where should this go?" too: `subagentSuggestions` and `sessionSuggestions` `off`.
-- `effortMode` is now `effortDetection`. `modelMode` is now `firstChatDetection`, and `modelMode: off` also turns off `midChatModelDetection`. An old key counts only when the new one is missing.
-
-</details>
+Where they win: proxies work with any client and many providers, NadirClaw classifies in milliseconds, claude-router has more classifier backends. This router is for people who stay in Claude Code and want the chat itself kept small.
 
 <a id="measured-results"></a>
-## 📊 Measured results
+## Measured results
 
-The author's own month with the router: 31 Oct – 29 Nov 2026, one person, Claude Code, `classifier: haiku`, `compareWith: first`. The numbers are what `/router stats` shows for that log.
+The author's month, 31 Oct – 29 Nov 2026, Claude Code, `classifier: haiku`:
 
 | | |
 | --- | --- |
-| Prompts routed | **2,526** in **502** routed tasks |
-| Where they went | here 1,006 · new session 619 · subagent 507 · kept as is 394 |
-| Cost without router → with router | $4,149 → $3,879: **$271 saved, 6.5 % less** |
-| Per task, after re-work | **+$132** (95 %: +$34 to +$217), about $0.26 a task |
-| Tasks with no sign of failure | **92 %** (95 %: 90–94 %) |
-| Classifier (Haiku, 2,449 calls) | **$1.55 in all**, about $0.0005 a prompt · median wait **3.2 s**, 90th percentile 4.4 s |
+| Prompts routed | **2,526** in **502** tasks |
+| After re-work | **+$104** (95 %: +$45 to +$165) |
+| Without → with router, before re-work | $3,954 → $3,718: $235 saved, 5.9 % less |
+| Tasks with no sign of failure | **92 %** |
+| Classifier, all calls | **$1.55** |
 
-- **Honest limits.** One user and one month. Dollars are an estimate from list prices, not a bill. There is no control group: the router compares each turn with the model it would have run on, not with prompts left unrouted, so the range above (a bootstrap over the 502 tasks) is about the spread of tasks, not proof of cause.
-- **Where the money comes from.** Cheaper picks +$176, stronger picks +$15, re-work −$57, classifier −$1.55. About 29 % of tasks carry the saving; most of the rest cost a little, mainly the classifier call.
-- **Why Haiku classifies.** It costs nothing worth counting, so its price is the wait: about 3 s before each routed prompt starts. A stronger classifier would add cost and wait on every prompt; switch to `sonnet` in `classifier` if your prompts are often misrouted. Plain replies (yes, ok, `option 2`) skip the call.
+One user, one month, list-price estimates, no control group. Method, ranges and where the money comes from: [docs/savings.md](docs/savings.md).
 
-<a id="savings"></a>
-## 💰 Savings
+**On a subscription** the saving shows as a weekly limit that lasts longer, not as money: the pane shows it as a share of the limit, assuming the limit moves with list price.
 
-An **estimate** from list prices. The pane, `/router stats` and the stats page use it.
+## FAQ
 
-| Number | How it is counted |
-| --- | --- |
-| **Without router** | Each turn's tokens priced on the compared model (`compareWith`) |
-| **With router** | What the tokens really cost, the classifier included |
-| **Saved** | The difference. In the pictures (measured, November): $4150.41 − $3877.95 − $1.53 classifier = **$270.93**, 6.5 % less |
-| **Extra cost** | A stronger model the router picked, shown apart, never hidden |
-| **Balance per task** | A task's turns on the model they would have run on, minus what they cost, minus re-work |
+**How long does it add?** A median 3.2 s per routed prompt for the Haiku call. Plain replies and slash commands skip it.
 
-- Prices live only in [`core/prices.ts`](plugins/prompt-router/core/prices.ts). Effort is not repriced: only the token count depends on it.
-- `compareWith: first` counts only the router's own switches. `history` compares with the mix you ran before the router, read once from your transcripts in the background.
-- The log keeps the tokens, so a new `compareWith` reprices old data too.
-- The weekly limit is measured from the app's own rate limit, not guessed.
+**What does it cost?** About $0.0005 per prompt with Haiku, $1.55 for the author's 2,449 calls.
 
-The data stays on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, trimmed to 90 days and 5 MB. **No prompt text, replies or file names**, only a short hash to spot a repeated prompt. Turn it off with `"stats": "off"`.
+**How do I turn it off?** `/router off` (remembered), or start a prompt with `!` to send just that one past the router. Uninstall as above.
 
-<a id="balance"></a>
-<details>
-<summary><b>How the balance per task is worked out</b></summary>
+**What if the classifier fails or times out?** The prompt runs unchanged in this chat, as if the router were off. The error goes to the mod's log.
 
-- **Task** = a routed prompt plus the prompts that continue or fix it, ending at a new topic or after 30 min of quiet. Its subagents count in.
-- **Re-work**: when the task failed (you switched to a stronger model, repeated the prompt, said it was wrong, broke it off), its follow-up turns count as lost, weighted 1 / 1 / 0.7 / 0.4. A fix only the classifier noticed weighs 0.2.
-- **`~`** marks a rough number: fewer than 12 routed tasks.
-- **Decisions right** = the share of routed tasks without a failure, with a 95 % Wilson range.
+**What data is stored?** Only on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, decisions and token counts, trimmed to 90 days and 5 MB (`"stats": "off"` turns it off), and `prompt-router.log` beside it, errors and each prompt's length and pick. No prompt text, replies or file names in either. The only thing sent anywhere is the classifier call to your own model provider.
 
-</details>
+**It asks even though I set `auto`.** Options are read when a session starts: open a new chat. `/router` shows every value and where it came from.
 
-<a id="compared"></a>
-## 🆚 Compared with other tools
+More: [docs/details.md](docs/details.md) (how it works, the pane, platforms, commands, development, more FAQ) · [docs/settings.md](docs/settings.md) (every option, your own rules, models and effort) · [docs/savings.md](docs/savings.md) (method and measured results).
 
-| Kind | Examples | What they do | What this adds |
-| --- | --- | --- | --- |
-| Proxy routers | claude-code-router, LiteLLM complexity router, NadirClaw | Sit between the CLI and the API and send each request to a model or provider | No proxy or API keys: it runs inside Claude Code and also decides **where** a prompt runs |
-| Per-prompt plugins | claude-router, better-model, smart-model-router, claude-model-router, Model Advisor | Pick a model (some also effort) per prompt | Chat, subagent or new session; sends a prompt that fits another model to a subagent instead of switching the chat's model, so the prompt cache stays warm |
-| Usage trackers | ccusage, Claude-Code-Usage-Monitor | Show what you spent | Show what routing saved per task, with re-work counted against it |
-
-Claude Code itself does not pick effort per prompt (see [model config](https://code.claude.com/docs/en/model-config)).
-
-<a id="platforms"></a>
-## 🖥️ Platforms
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms-dark.svg"><img src="docs/images/platforms-light.svg" alt="Claude Code, OpenCode and orchestrators that run the real claude, compared" width="100%"></picture>
-
-| | 🟠 Claude Code | 🔵 OpenCode |
-| --- | --- | --- |
-| **Runs as** | a mod: desktop app, CLI, VS Code, Remote Control | a plugin: CLI / TUI, desktop |
-| **Ask** | dialog | question tool |
-| **Switch effort / model** | `switch` tool | `router_switch` tool, held on each message until you move the picker |
-| **Subagent** | Agent tool with model and effort | `task` with `router-light` … `router-top` |
-| **New session** | `start_session` in the desktop app, a `claude …` command elsewhere | `router_session` tool |
-| **Pane, cache countdown, weekly limit** | ✅ | ❌ |
-| **Savings** | pane, footer, `/router stats` | `/router stats`, `router_stats` tool |
-| **Status** | used daily | unit-tested only, not yet run live |
-
-<a id="opencode"></a>
-### 🔵 OpenCode, aligned with Claude Code
-
-Both platforms now share one flow, [`core/flow.ts`](plugins/prompt-router/core/flow.ts). What changed in OpenCode:
-
-| What | Now |
-| --- | --- |
-| **Questions** | The Claude Code wording, "ACTION FIRST… call the question tool". The line "if the question tool is not available, ask in one short message" is gone. |
-| **Declined offers** | Logged at the end of the turn |
-| **`subagentSuggestions: auto`** | The subagent starts right away |
-| **`sessionSuggestions: auto`** | The new session starts by itself |
-| **An offer** | Holds until the next prompt |
-| **Taking a subagent offer** | Counts only for a subagent on the offered tier |
-| **Classifier** | Told it reads "an OpenCode chat" |
-
-OpenCode needs the V1 plugin API (`@opencode-ai/plugin` 1.19.x). The installer writes a shim to `~/.config/opencode/plugins/prompt-router.ts` that loads the plugin from your clone, so keep the clone where it is.
-
-<a id="orchestrators"></a>
-### 🧵 Orchestrators
-
-| Tool | Router | Pane | New session |
-| --- | --- | --- | --- |
-| Orca, Claude Squad, Conductor, Crystal, Vibe Kanban | ✅ runs inside the real `claude` they start | ❌ | a `claude …` command instead of `start_session` |
-
-Every decision, `ask` or `auto`, subagents and savings work as in Claude Code.
-
-<a id="commands"></a>
-## ⌨️ Commands
-
-| Command | 🟠 Claude Code | 🔵 OpenCode |
-| --- | :---: | :---: |
-| `/router` — status, this chat's model and effort, every option | ✅ | ✅ |
-| `/router panel` (or `pane`) — open the pane | ✅ | |
-| `/router stats` — savings as a text table | ✅ (and a page with a 30-day graph) | ✅ |
-| `/router off` / `/router on` — turn it off or on, remembered | ✅ | ✅ |
-
-Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `router_session` and `router_stats` (OpenCode).
-
-<a id="development"></a>
-## 🧪 Development
-
-| Run | Command |
-| --- | --- |
-| Claude Code unit tests | `cd plugins/prompt-router && claude plugin test . && node --test test/node/` |
-| Plugin manifest | `cd plugins/prompt-router && claude plugin validate .` |
-| OpenCode and shared tests | `node --test adapters/*/test/` |
-| README pictures | `node docs/images/generate.mjs` |
-| Live eval | ask Claude to run `mcp__prompt-router__test` with `file` = `plugins/prompt-router/test/cases.json`, `runs` = `3`, `out` = a TSV, then `python3 -I plugins/prompt-router/test/eval.py <out.tsv>` |
-
-Unit tests use canned classifier replies, no model calls.
-
-| File | What lives there |
-| --- | --- |
-| [`core/router.ts`](plugins/prompt-router/core/router.ts) | Classifier prompt, parsing, routing rules, options |
-| [`core/flow.ts`](plugins/prompt-router/core/flow.ts) | What happens after a decision, shared by both platforms |
-| [`core/prices.ts`](plugins/prompt-router/core/prices.ts) | Model prices, the only place with them |
-| [`core/stats.ts`](plugins/prompt-router/core/stats.ts) | Savings, balance, text table, page |
-| [`core/panel.ts`](plugins/prompt-router/core/panel.ts) | The pane's numbers |
-| [`hooks/register.tsx`](plugins/prompt-router/hooks/register.tsx) | Claude Code wiring: dialogs, `switch`, `/router`, the pane |
-| [`adapters/opencode/`](adapters/opencode) | The OpenCode plugin and installer |
-| [`.claude-plugin/plugin.json`](plugins/prompt-router/.claude-plugin/plugin.json) | Version and option definitions |
-
-<a id="faq"></a>
-## ❓ FAQ
-
-<details>
-<summary><b>It asks me even though I set <code>auto</code>.</b></summary>
-
-Open a new chat: options are read when a session starts. Run `/router` to see each value and its source. In Claude Code, use the full id `prompt-router@prompt-router` in `pluginConfigs`, and check that no second copy of the mod runs.
-
-</details>
-
-<details>
-<summary><b>Why a subagent for a prompt that belongs here?</b></summary>
-
-The prompt fits another model. Switching this chat's model would make it re-read the whole context at full price, so a subagent on that model does it and returns a short result. **Stay here** keeps the model.
-
-</details>
-
-<details>
-<summary><b>"You saved" is red with a minus.</b></summary>
-
-In that period the router cost more than it saved, for example stronger picks for hard tasks or a cheap pick that had to be redone. **Details** shows the parts.
-
-</details>
-
-<details>
-<summary><b>It never offers Fable.</b></summary>
-
-Only when your platform has it, and only for the rare cases in [Models and tiers](#fable).
-
-</details>
-
-<details>
-<summary><b>What does it send anywhere?</b></summary>
-
-Only the classifier call to your own model provider. The stats stay in a local file with no prompt text.
-
-</details>
-
-## 📄 License
+## License
 
 [MIT](LICENSE) © 2026 Viktor Kadeřábek

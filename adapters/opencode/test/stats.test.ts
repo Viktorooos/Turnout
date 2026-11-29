@@ -54,7 +54,7 @@ test('stats: an applied decision is logged with what the classifier cost', async
   assert.deepEqual(d.from, { model: 'opus', effort: 'medium' })
   assert.deepEqual(d.to, { model: 'opus', effort: 'low' })
   assert.equal(typeof d.ts, 'number')
-  assert.equal(d.classifier.model, 'anthropic/claude-sonnet-5-5')
+  assert.equal(d.classifier.model, 'anthropic/claude-haiku-5-5')
   // Reasoning counts as output.
   assert.deepEqual(d.classifier.usage, { input: 1200, output: 40, cacheRead: 0, cacheWrite: 0 })
   assert.equal(d.classifier.usd, 0.0042)
@@ -173,9 +173,9 @@ test('stats: the stats tool shows today, 7 days and total, with the net saving a
   assert.match(out, /Today/)
   assert.match(out, /7 days/)
   assert.match(out, /Total/)
-  // Haiku instead of Opus on 1M input in one request (Haiku long-prompt rate, 726f59f): $3.50 saved; Fable instead of Opus: $6.00 extra, shown apart.
+  // Haiku instead of Opus on 1M input in one request (Haiku long-prompt rate, 726f59f): $3.50 saved; Fable instead of Opus: $4.00 extra (Fable input $8/M, verified 2026-11-29), shown apart.
   assert.match(out, /Saved .*\$3\.50/)
-  assert.match(out, /Stronger model .*\$6\.00/)
+  assert.match(out, /Stronger model .*\$4\.00/)
   assert.match(out, /Classifier .*\$0\.0042/)
   assert.match(out, /Net saving .*\$3\.50/)
   assert.match(out, /Effort lowered .* 1 /)

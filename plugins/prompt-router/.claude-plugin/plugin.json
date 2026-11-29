@@ -27,16 +27,16 @@
     "classifier": {
       "type": "string",
       "title": "Classifier model",
-      "description": "The model that makes the routing call on each prompt. haiku is the cheapest and fastest, sonnet the default, opus the most accurate but slowest and most expensive (it runs on every prompt).",
-      "default": "sonnet",
-      "options": ["sonnet", "haiku", "opus"]
+      "description": "The model that makes the routing call on each prompt. haiku, the default, is the cheapest and fastest; sonnet is a little more accurate but slower; opus the most accurate but slowest and most expensive (it runs on every prompt).",
+      "default": "haiku",
+      "options": ["haiku", "sonnet", "opus"]
     },
     "effortDetection": {
       "type": "string",
       "title": "Effort detection",
-      "description": "The effort for a prompt that stays in this chat. ask: Claude asks you before it changes. auto: the router sets it by itself. off: the router never touches the effort. Replaces effortMode.",
-      "default": "ask",
-      "options": ["ask", "auto", "off"]
+      "description": "The effort for a prompt that stays in this chat. auto (default): the router sets a one-level change by itself and shows a toast (/router undo puts it back); a jump of two or more levels is asked first. ask: Claude asks you before every change. off: the router never touches the effort. Replaces effortMode.",
+      "default": "auto",
+      "options": ["auto", "ask", "off"]
     },
     "firstChatDetection": {
       "type": "string",

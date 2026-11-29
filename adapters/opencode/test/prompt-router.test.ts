@@ -41,7 +41,7 @@ test('auto mode: the first prompt picks the model for the chat', async () => {
 })
 
 test('ask mode: adds the switch note and changes nothing', async () => {
-  const { hooks, calls } = await setup({ reply: PICK.first })
+  const { hooks, calls } = await setup({ reply: PICK.first }, { effortDetection: 'ask' })
   const out = await send(hooks, S, 'rename foo to bar everywhere')
   assert.equal(out.message.variant, undefined)
   assert.equal(out.message.model.modelID, 'claude-opus-5-5')
@@ -132,7 +132,7 @@ test('an unparsable reply is logged and the prompt passes', async () => {
 })
 
 test('subagent pick: the note asks and names the task tool and router agent', async () => {
-  const { hooks, config } = await setup({ reply: PICK.subagent, history: ongoing(S) })
+  const { hooks, config } = await setup({ reply: PICK.subagent, history: ongoing(S) }, { effortDetection: 'ask' })
   const out = await send(hooks, S, 'run the whole test suite')
   const text = said(out)
   assert.match(text, /Prompt Router suggests running this prompt in a subagent \(claude-haiku-5-5 · low\), because: just run the tests/)
@@ -232,7 +232,7 @@ test('/router: status, off and on (command and typed)', async () => {
   const parts = [{ type: 'text', text: 'Prompt Router ' }]
   await hooks['command.execute.before']({ command: 'router', sessionID: S, arguments: '' }, { parts })
   assert.match(parts[0].text, /Reply with exactly the text below/)
-  assert.match(parts[0].text, /Prompt Router is on \(classifier sonnet, effort mode auto, model mode ask\)\./)
+  assert.match(parts[0].text, /Prompt Router is on \(classifier haiku, effort mode auto, model mode ask\)\./)
   assert.match(parts[0].text, /This chat runs on anthropic\/claude-opus-5-5, effort Low \(held by the router: Low\)\./)
   // The command's own message is not routed.
   const n = named(calls, 'session.prompt').length
@@ -304,7 +304,7 @@ test('here on a cheaper model (ask): offers a subagent or staying here, switches
 })
 
 test('here on a stronger model: the same offer, the chat model stays', async () => {
-  const { hooks } = await setup({ reply: OTHER.higher, history: ongoing(S) })
+  const { hooks } = await setup({ reply: OTHER.higher, history: ongoing(S) }, { effortDetection: 'ask' })
   const out = await send(hooks, S, 'now work out the sync logic for it', { model: 'anthropic/claude-haiku-5-5' })
   const t = said(out)
   assert.match(t, /fits claude-opus-5-5 · high better than this chat's claude-haiku-5-5, because: new logic/)
@@ -409,7 +409,7 @@ test('firstChatDetection off: the first prompt keeps its model, the effort is st
 })
 
 test('midChatModelDetection off: no Subagent / Stay here question, only the effort', async () => {
-  const { hooks, calls } = await fromFile({ reply: OTHER.lower, history: ongoing(S) }, { midChatModelDetection: 'off' })
+  const { hooks, calls } = await fromFile({ reply: OTHER.lower, history: ongoing(S) }, { midChatModelDetection: 'off', effortDetection: 'ask' })
   const t = said(await send(hooks, S, 'rename the keys we just found'))
   assert.doesNotMatch(t, /Subagent|Stay here/)
   assert.match(t, /suggests effort low instead of medium/)
@@ -438,7 +438,7 @@ test('midChatModelDetection auto with effortDetection off: staying here changes 
 })
 
 test('subagentSuggestions off: a subagent pick is handled as here', async () => {
-  const { hooks } = await fromFile({ reply: '{"where": "subagent", "model": "opus", "effort": "low", "why": "just run the tests"}', history: ongoing(S) }, { subagentSuggestions: 'off' })
+  const { hooks } = await fromFile({ reply: '{"where": "subagent", "model": "opus", "effort": "low", "why": "just run the tests"}', history: ongoing(S) }, { subagentSuggestions: 'off', effortDetection: 'ask' })
   const t = said(await send(hooks, S, 'run the tests'))
   assert.doesNotMatch(t, /in a subagent|task tool/)
   assert.match(t, /suggests effort low instead of medium/)
@@ -539,4 +539,34 @@ test('router_session: when its prompt cannot be sent, the user\'s own first prom
 test('options: an empty model id is ignored, the default stays', async () => {
   const { config } = await setup({}, { models: { haiku: '' } })
   assert.equal(config.agent[agentFor('haiku')].model, 'anthropic/claude-haiku-5-5')
+})
+
+test('router_session with an unknown model starts on sonnet when the chat model is unknown, never opus', async () => {
+  const { hooks } = await setup({ reply: PICK.session })
+  const r = await hooks.tool.router_session.execute({ model: 'huge', effort: 'high', prompt: 'build the settings screen' }, { sessionID: S })
+  assert.match(r, /on anthropic\/claude-sonnet-5-5 at effort High/)
+})
+
+test('the log keeps no words of the prompt or the classifier reply', async () => {
+  const { hooks, dir } = await setup({ reply: PICK.here, history: ongoing(S) })
+  await send(hooks, S, 'rotate the stripe secret key in billing')
+  const log = readFileSync(join(dir, 'prompt-router.log'), 'utf8')
+  assert.match(log, /pick: 39 chars \|.*\| where here model/)
+  assert.doesNotMatch(log, /stripe|billing/)
+})
+
+test('a prompt starting with ! skips the router once and goes on without the !', async () => {
+  const { hooks, calls } = await setup({ reply: PICK.subagent, history: ongoing(S) })
+  const out = await send(hooks, S, '! run this on opus, no questions')
+  assert.equal(said(out), 'run this on opus, no questions')
+  assert.equal(named(calls, 'session.prompt').length, 0)
+})
+
+test('effort auto by default: a one-level change is set, a jump of two levels is asked', async () => {
+  const one = await setup({ reply: '{"where": "here", "model": "opus", "effort": "high", "why": "x"}', history: ongoing(S) })
+  const a = await send(one.hooks, S, 'fix the race in the sync')
+  assert.equal(said(a), 'fix the race in the sync')
+  const two = await setup({ reply: '{"where": "here", "model": "opus", "effort": "max", "why": "x"}', history: ongoing(S) })
+  const b = await send(two.hooks, S, 'fix the race in the sync')
+  assert.match(said(b), /suggests effort max instead of/)
 })
