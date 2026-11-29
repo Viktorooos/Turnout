@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { cost } from '../core/prices.ts'
 import { promptKey } from '../core/router.ts'
 import type { Usage } from '../core/prices.ts'
-import { FAILURE_WEIGHTS, MIN_PCT, glance, limitRate, withTranscripts, REFERENCE, ROUGH_BELOW, balance, balanceLabel, balanceText, balances, byDay, chartFor, compareLabel, episodes, failureOf, historyCompare, historyMix, needsRotate, parseLog, Pending, rotate, savingLabel, signed, statsHtml, statsRows, statsText, summarize, switchedModel, usd, wilson } from '../core/stats.ts'
+import { FAILURE_WEIGHTS, MIN_PCT, glance, limitRate, withTranscripts, REFERENCE, ROUGH_BELOW, balance, balanceLabel, bootstrap, heroText, balanceText, balances, byDay, chartFor, compareLabel, episodes, failureOf, historyCompare, historyMix, needsRotate, parseLog, Pending, rotate, savingLabel, signed, statsHtml, statsRows, statsText, summarize, switchedModel, usd, wilson } from '../core/stats.ts'
 import type { Accept, Decision, Entry, Turn } from '../core/stats.ts'
 
 // Dollars as floats: equal to 9 decimal places (the runner has no toBeCloseTo).
@@ -74,9 +74,10 @@ test('the same model on both sides costs the same, a reported cost wins over the
   expect(s.savedUsd).toBe(0)
 })
 
-test('a subagent turn is priced against the main chat model', () => {
-  const s = summarize([turn('haiku', 'opus', { agentId: 'a1' })], NOW).today
+test('a routed subagent turn is priced against the main chat model, one the person started is not', () => {
+  const s = summarize([turn('haiku', 'opus', { agentId: 'a1', routedAgent: true })], NOW).today
   close(s.savedUsd, cost(U, 'opus')! - cost(U, 'haiku')!)
+  expect(summarize([turn('haiku', 'opus', { agentId: 'a1' })], NOW).today.savedUsd).toBe(0)
 })
 
 test("a routed subagent also saves the main chat's context its requests did not read", () => {
@@ -269,7 +270,7 @@ test('Pending: past its cap the oldest records go', () => {
 test('statsText shows the three periods, the balance and its parts apart', () => {
   const t = statsText(summarize([turn('haiku', 'opus'), turn('opus', 'sonnet'), decision({ classifier: { model: 'haiku', usage: U, usd: 0.001 } })], NOW))
   expect(t).toMatch(/Today\s+7 days\s+Total/)
-  expect(t).toMatch(/Balance/)
+  expect(t).toMatch(/Gross balance \(before re-work\)/)
   expect(t).toMatch(/Classifier/)
   expect(t).not.toMatch(/Effort \(estimate\)/)
   expect(t).toMatch(/Extra cost \(stronger model\)/)
@@ -342,24 +343,26 @@ test('statsText shows the reference line and the cost per turn', () => {
   expect(t).toMatch(/Cost per turn/)
 })
 
-test('a routed prompt that comes again within three prompts counts as re-work', () => {
+// One definition of accuracy: per task (balance), the summary has none of its own.
+test('a routed prompt that comes again in its task counts as re-work', () => {
   const cheap = { model: 'haiku', effort: 'low' as const }
   const routed = (ts: number, key: string) => decision({ ts, key, from: { model: 'opus', effort: 'medium' }, to: cheap })
   const records: Entry[] = [
     routed(NOW - 5 * HOUR, 'why is it slow'),
-    decision({ ts: NOW - 4 * HOUR, key: 'thanks', from: { model: 'opus', effort: 'medium' }, to: { model: 'opus', effort: 'medium' } }),
-    routed(NOW - 3 * HOUR, 'why is it slow'),
-    routed(NOW - 2 * HOUR, 'fix the parser'),
-    routed(NOW - HOUR, 'rename the field'),
+    decision({ ts: NOW - 5 * HOUR + 60_000, key: 'thanks', follows: 'continues' }),
+    routed(NOW - 5 * HOUR + 120_000, 'why is it slow'),
+    routed(NOW - 3 * HOUR, 'fix the parser'),
+    routed(NOW - 2 * HOUR, 'rename the field'),
+    routed(NOW - HOUR, 'add a test'),
   ]
-  const total = summarize(records, NOW).total
-  expect(total.routed).toBe(4)
-  expect(total.rework).toBe(1)
-  expect(Math.round(total.accuracyPct ?? NaN)).toBe(75)
+  const b = balance(records)
+  expect(b.routed).toBe(4)
+  close(b.accuracy!.pct, 75)
+  expect('accuracyPct' in summarize(records, NOW).total).toBe(false)
 })
 
 test('accuracy is null when nothing was routed', () => {
-  expect(summarize([decision({ key: 'hi' })], NOW).total.accuracyPct).toBe(null)
+  expect(balance([decision({ key: 'hi' })]).accuracy).toBe(null)
 })
 
 const MIN = 60_000
@@ -454,10 +457,10 @@ test('re-work also counts a correction, a switch up by hand and a cut-off answer
     turn('haiku', 'opus', { ts: NOW - 4 * HOUR + MIN }),
     decision({ ts: NOW - 4 * HOUR + 2 * MIN, key: 'now commit', follows: 'continues' }),
   ]
-  const total = summarize(records, NOW).total
-  expect(total.routed).toBe(4)
-  close(total.rework, FAILURE_WEIGHTS.classifierFix + FAILURE_WEIGHTS.switched + FAILURE_WEIGHTS.interrupted)
-  close(total.accuracyPct, (1 - total.rework / 4) * 100)
+  const b = balance(records)
+  expect(b.routed).toBe(4)
+  const rework = FAILURE_WEIGHTS.classifierFix + FAILURE_WEIGHTS.switched + FAILURE_WEIGHTS.interrupted
+  close(b.accuracy!.pct, (1 - rework / 4) * 100)
 })
 
 test('re-work: a subagent cut off or a switch before the next prompt is not the routed answer failing', () => {
@@ -466,7 +469,7 @@ test('re-work: a subagent cut off or a switch before the next prompt is not the 
     turn('haiku', 'opus', { ts: NOW - 2 * HOUR + MIN, agentId: 'a1', usage: undefined }),
     turn('haiku', 'opus', { ts: NOW - 2 * HOUR + 2 * MIN, manual: true }),
   ]
-  expect(summarize(records, NOW).total.rework).toBe(0)
+  close(balance(records).accuracy!.pct, 100)
 })
 
 test('failureOf: the strongest sign in the task wins, with every reason listed', () => {
@@ -594,7 +597,9 @@ test('balanceText and statsText: the per-task section under the token table', ()
   const b = balance(records)
   const gap = cost(U, 'opus')! - cost(U, 'haiku')!
   const t = balanceText(b)
-  expect(t.startsWith(`Per task (total, estimated)\nMoney      +$${(gap - 0.01).toFixed(2)}\n`)).toBe(true)
+  const money = `+$${(gap - 0.01).toFixed(2)}`
+  // One task: the bootstrap has nothing to vary, the interval is the money itself.
+  expect(t.startsWith(`Per task (total, estimated)\nMoney      ${money} (95 %: ${money} to ${money})\n`)).toBe(true)
   expect(t).toContain(`  Cheaper picks  +$${gap.toFixed(2)}`)
   expect(t).toMatch(/Accuracy   100 % \(95 %: 21–100 %\)/)
   expect(t).toMatch(/1 routed task · few tasks, rough/)
@@ -734,7 +739,7 @@ test('older records parse: a spawn line is skipped, a held-back prompt (holdout,
   const rs = parseLog(log)
   expect(rs.map(r => r.kind)).toEqual(['decision'])
   const s = summarize(rs, NOW).today
-  expect([s.prompts, s.routed, s.modelChanges, s.subagents]).toEqual([1, 0, 0, 0])
+  expect([s.prompts, s.modelChanges, s.subagents]).toEqual([1, 0, 0])
   const b = balance(rs)
   expect(b.routed).toBe(0)
   close(b.usd, -0.01)
@@ -780,18 +785,75 @@ test('an old text key and the new hash of the same prompt never match: the old o
   expect(episodes(ds).length).toBe(2)
 })
 
-test('the summary counts the new tokens subagents took in, never the main chat\'s', () => {
+test('the summary counts the new tokens routed subagents took in, never the main chat\'s or the person\'s own subagents', () => {
   const s = summarize([
     turn('opus', 'opus'),
-    turn('haiku', 'opus', { agentId: 'a1' }),
-    turn('haiku', 'opus', { agentId: 'a2', usage: undefined }),
+    turn('haiku', 'opus', { agentId: 'a1', routedAgent: true }),
+    turn('haiku', 'opus', { agentId: 'a2', usage: undefined, routedAgent: true }),
+    // Subagents the person started (on their own model, or on Haiku from an Opus chat): not the router's.
+    turn('opus', 'opus', { agentId: 'a3' }),
+    turn('haiku', 'opus', { agentId: 'a4' }),
   ], NOW).today
   expect(s.offloadTokens).toBe(U.input + U.cacheWrite)
 })
 
+test('only turns the router set are priced against the compare target', () => {
+  const opus = { model: 'opus', effort: 'medium' as const }
+  // A Haiku chat the router never touched, a turn after the person picked Haiku by hand, a subagent
+  // the person started on Haiku: each is the person's pick and saves nothing, whatever compareWith is.
+  const own = [turn('haiku', 'haiku'), turn('haiku', 'opus', { manual: true }), turn('haiku', 'opus', { agentId: 'a1' })]
+  for (const c of [null, opus]) {
+    const s = summarize(own, NOW, c).today
+    expect([s.savedUsd, s.extraUsd]).toEqual([0, 0])
+    close(s.withoutUsd, s.actualUsd)
+  }
+  // The router's picks: a main-chat turn it moved to Haiku, a subagent it started.
+  const routed = summarize([turn('haiku', 'opus'), turn('haiku', 'opus', { agentId: 'a2', routedAgent: true })], NOW, opus).today
+  close(routed.savedUsd, 2 * (cost(U, 'opus')! - cost(U, 'haiku')!))
+})
+
+test('balance: the interval is a bootstrap over the tasks, around the money, the same every time', () => {
+  const routed = (h: number, model: string) => [
+    decision({ ts: NOW - h * HOUR, key: `task ${h}`, follows: 'new', to: { model, effort: 'low' }, classifier: { model: 'haiku', usage: { input: 0, output: 0 }, usd: 0.01 } }),
+    turn(model, 'opus', { ts: NOW - h * HOUR + MIN }),
+  ]
+  const records: Entry[] = [...routed(9, 'haiku'), ...routed(8, 'sonnet'), ...routed(7, 'haiku'), ...routed(6, 'sonnet'), decision({ ts: NOW - 5 * HOUR, key: 'kept', classifier: { model: 'haiku', usage: { input: 0, output: 0 }, usd: 0.01 } })]
+  const b = balance(records)
+  expect(b.interval!.low <= b.usd && b.usd <= b.interval!.high).toBe(true)
+  expect(b.interval!.low < b.interval!.high).toBe(true)
+  expect(balance(records).interval).toEqual(b.interval)
+  // The tasks' shares add up to the money: one task alone has no spread.
+  const one = balance(routed(9, 'haiku'))
+  close(one.interval!.low, one.usd)
+  close(one.interval!.high, one.usd)
+  expect(balance([decision({ key: 'kept' })]).interval).toBe(null)
+})
+
+test('bootstrap: the sum of equal items has no spread, of mixed ones a spread around it', () => {
+  expect(bootstrap([1, 1, 1, 1])).toEqual({ low: 4, high: 4 })
+  const w = bootstrap([0, 0, 0, 10], 2000)
+  expect(w.low).toBe(0)
+  expect(w.high >= 20).toBe(true)
+  expect(bootstrap([])).toEqual({ low: 0, high: 0 })
+})
+
+test('stats text and page lead with the money after re-work and its interval', () => {
+  const records: Entry[] = [
+    decision({ ts: NOW - 2 * HOUR, key: 'a', follows: 'new', to: cheap }),
+    turn('haiku', 'opus', { ts: NOW - 2 * HOUR + MIN }),
+    decision({ ts: NOW - HOUR, key: 'b', follows: 'new', to: cheap }),
+    turn('haiku', 'opus', { ts: NOW - HOUR + MIN }),
+  ]
+  const b = balance(records)
+  const r = summarize(records, NOW)
+  expect(statsText(r, null, b).split('\n')[0]).toBe(heroText(b))
+  expect(heroText(b)).toMatch(/^You saved ~\$\d+\.\d\d after re-work \(total, estimated; 95 %: [+−]\$/)
+  expect(statsHtml(r, [], null, b)).toMatch(/saved after re-work, total · 95 %: /)
+})
+
 test('glance shows only the figures with data: context kept out, cheaper picks and the plan limit', () => {
   expect(glance(summarize([], NOW).today)).toEqual([])
-  const sub = (n: number) => turn('haiku', 'opus', { agentId: `a${n}`, usage: { input: 100_000, output: 0, cacheRead: 0, cacheWrite: 150_000 } })
+  const sub = (n: number) => turn('haiku', 'opus', { agentId: `a${n}`, routedAgent: true, usage: { input: 100_000, output: 0, cacheRead: 0, cacheWrite: 150_000 } })
   const s = summarize([sub(1), sub(2), turn('haiku', 'opus'), turn('opus', 'haiku')], NOW).today
   const g = Object.fromEntries(glance(s, 200_000).map(x => [x.key, x]))
   expect(g.offload!.value).toBe('500 k tokens')

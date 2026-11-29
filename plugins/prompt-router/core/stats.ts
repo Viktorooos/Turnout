@@ -114,17 +114,11 @@ export type Summary = {
   pricedTurns: number
   /** (actualUsd + classifierUsd) / pricedTurns: escalation shows up here as its own number. */
   perTurnUsd: number
-  /** Prompts the router sent to a cheaper model or effort. */
-  routed: number
-  /** Routed prompts whose answer did not do the job, each by its FAILURE_WEIGHTS (see reworkedSet). */
-  rework: number
-  /** (1 − rework / routed) as a percent; null when nothing was routed. An estimate. */
-  accuracyPct: number | null
   /** Turns with no usage (cut off). */
   unknownTurns: number
   /** Turns whose saving could not be priced (a model not in the price list). */
   unpricedTurns: number
-  /** New tokens subagents took in (input and cache writes): work that stayed out of the main chat. */
+  /** New tokens routed subagents took in (input and cache writes): work the router kept out of the main chat. */
   offloadTokens: number
   tokens: { [model: string]: Usage }
 }
@@ -141,7 +135,7 @@ function empty(): Summary {
     prompts: 0, modelChanges: 0, effortDown: 0, effortUp: 0, subagents: 0, sessions: 0, asked: 0, declined: 0,
     actualUsd: 0, withoutUsd: 0, savedUsd: 0, extraUsd: 0, classifierUsd: 0, netUsd: 0, netPct: 0, balanceUsd: 0, balancePct: 0,
     referenceUsd: 0, vsReferenceUsd: 0, vsReferencePct: 0, pricedTurns: 0, perTurnUsd: 0,
-    unknownTurns: 0, unpricedTurns: 0, offloadTokens: 0, routed: 0, rework: 0, accuracyPct: null, tokens: {},
+    unknownTurns: 0, unpricedTurns: 0, offloadTokens: 0, tokens: {},
   }
 }
 
@@ -211,7 +205,7 @@ function priceWithout(t: Turn, usage: Usage, actual: number, listActual: number 
 }
 
 function addTurn(s: Summary, turn: Turn, c: Compare) {
-  if (turn.agentId && turn.usage) s.offloadTokens += (turn.usage.input ?? 0) + (turn.usage.cacheWrite ?? 0)
+  if (turn.agentId && routedTurn(turn) && turn.usage) s.offloadTokens += (turn.usage.input ?? 0) + (turn.usage.cacheWrite ?? 0)
   if (!turn.usage) {
     s.unknownTurns++
     return
@@ -285,7 +279,6 @@ function finish(s: Summary): Summary {
   s.vsReferenceUsd = s.referenceUsd - s.actualUsd - s.classifierUsd
   s.vsReferencePct = s.referenceUsd > 0 ? (s.vsReferenceUsd / s.referenceUsd) * 100 : 0
   s.perTurnUsd = s.pricedTurns > 0 ? (s.actualUsd + s.classifierUsd) / s.pricedTurns : 0
-  s.accuracyPct = s.routed > 0 ? (1 - s.rework / s.routed) * 100 : null
   return s
 }
 
@@ -326,43 +319,12 @@ export function switchedModel(last: string, model: string): boolean {
 // one the router offered. Neutral for the router: its cost is the person's pick either way, so it
 // stays out of the task's cost and re-work.
 const neutralAgent = (t: Turn) => !!t.agentId && !t.routedAgent && !t.mainContext && t.model === t.baseline
+// A turn on what the router set: a subagent or session it started, a turn after it switched the model,
+// or a main-chat turn on another model than the chat's first that the person did not pick by hand.
+// Only these are priced against the compare target; any other turn is the person's pick and saves nothing.
+const routedTurn = (t: Turn) => !!(t.routedAgent || t.mainContext || t.task || t.switched) || (!t.agentId && !t.manual && (knownModel(t.model) || t.model) !== (knownModel(t.baseline) || t.baseline))
 // A turn that did not finish: no tokens in the log, or only those its transcript had.
 const cutOff = (t: Turn) => !t.usage || !!t.transcript
-
-// Re-work: a routed prompt whose same text (`key`) comes again within the next few prompts of the chat,
-// whose next prompt corrects it, whose next prompt ran after a switch up by hand, or whose answer was
-// cut off. A guess: a repeat can also be a second try at the same question on purpose.
-const REWORK_WINDOW = 3
-
-function reworkedSet(records: readonly Entry[]) {
-  const byChat = new Map<string, { decisions: Decision[]; turns: Turn[] }>()
-  for (const r of records) {
-    if ((r.kind !== 'decision' && r.kind !== 'turn') || (r.kind === 'turn' && !main(r))) continue
-    let c = byChat.get(r.chat)
-    if (!c) byChat.set(r.chat, (c = { decisions: [], turns: [] }))
-    if (r.kind === 'decision') c.decisions.push(r)
-    else c.turns.push(r)
-  }
-  const out = new Map<string, Failure>()
-  for (const { decisions, turns } of byChat.values()) {
-    decisions.sort((a, b) => a.ts - b.ts)
-    turns.sort((a, b) => a.ts - b.ts)
-    decisions.forEach((d, i) => {
-      if (!routedDecision(d)) return
-      const next = decisions.slice(i + 1, i + 1 + REWORK_WINDOW)
-      const until = (k: number) => next[k]?.ts ?? Infinity
-      const answer = turns.find(t => t.ts >= d.ts && t.ts < until(0))
-      const reasons: FailureReason[] = []
-      if (d.key && next.some(n => n.key === d.key)) reasons.push('repeated')
-      if (next[0]?.redo) reasons.push('corrected')
-      else if (next[0]?.follows === 'corrects') reasons.push('classifierFix')
-      if (next[0] && turns.some(t => t.manual && t.ts >= next[0]!.ts && t.ts < until(1))) reasons.push('switched')
-      if (answer && cutOff(answer)) reasons.push('interrupted')
-      if (reasons.length) out.set(takenKey(d.chat, d.ts), failure(reasons))
-    })
-  }
-  return out
-}
 
 // One task: a prompt, the prompts that went on with it or fixed it, and the turns that answered them.
 // No decisions = turns before the first prompt the router saw.
@@ -456,6 +418,30 @@ export function wilson(successes: number, n: number): { low: number; high: numbe
   return { low: Math.max(0, c - h), high: Math.min(1, c + h) }
 }
 
+// The 95 % interval of a sum, by the percentile bootstrap: `samples` resamples of the items with
+// replacement. Seeded, so the same log always shows the same interval.
+export const BOOTSTRAP_SAMPLES = 5000
+export function bootstrap(items: readonly number[], samples = BOOTSTRAP_SAMPLES): { low: number; high: number } {
+  if (!items.length) return { low: 0, high: 0 }
+  let seed = 0x9e3779b9
+  // mulberry32
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const n = items.length
+  const sums = new Float64Array(samples)
+  for (let i = 0; i < samples; i++) {
+    let sum = 0
+    for (let j = 0; j < n; j++) sum += items[(rand() * n) | 0]!
+    sums[i] = sum
+  }
+  sums.sort()
+  return { low: sums[Math.floor(0.025 * (samples - 1))]!, high: sums[Math.ceil(0.975 * (samples - 1))]! }
+}
+
 export type ModelRow = { model: string; tasks: number; usdPerTask: number; reworkPct: number; minutesPerTask: number | null }
 
 export type Balance = {
@@ -472,7 +458,11 @@ export type Balance = {
   usdNoRework: number
   /** usd split: cheaper picks, higher picks (escalation), re-work after a failed answer, classifier. */
   parts: { cheaper: number; escalation: number; rework: number; classifier: number }
-  /** Share of routed tasks that did the job (weighted failures), with its Wilson interval. */
+  /** The 95 % interval of usd: a bootstrap over the tasks (each task's money, classifier included,
+   *  drawn with replacement). null with no routed task. */
+  interval: { low: number; high: number } | null
+  /** Share of routed tasks that did the job (weighted failures), with its Wilson interval. The one
+   *  accuracy the router shows. */
   accuracy: { pct: number; low: number; high: number } | null
   byModel: ModelRow[]
 }
@@ -485,7 +475,9 @@ export type Balance = {
 export function balance(records: readonly Entry[], since = -Infinity, until = Infinity): Balance {
   const taken = takenSet(records)
   const changed = (d: Decision) => routedDecision(d) || (d.outcome === 'asked' && taken.has(takenKey(d.chat, d.ts)))
-  const out: Balance = { routed: 0, usd: 0, usdNoRework: 0, unlinkedSessions: 0, parts: { cheaper: 0, escalation: 0, rework: 0, classifier: 0 }, accuracy: null, byModel: [] }
+  const out: Balance = { routed: 0, usd: 0, usdNoRework: 0, unlinkedSessions: 0, parts: { cheaper: 0, escalation: 0, rework: 0, classifier: 0 }, interval: null, accuracy: null, byModel: [] }
+  // Each task's share of usd, for the bootstrap.
+  const tasks: number[] = []
   const rows = new Map<string, { tasks: number; usd: number; rework: number; ms: number; timed: number }>()
   const row = (m: string) => rows.get(m) ?? (rows.set(m, { tasks: 0, usd: 0, rework: 0, ms: 0, timed: 0 }), rows.get(m)!)
   let fails = 0
@@ -501,6 +493,7 @@ export function balance(records: readonly Entry[], since = -Infinity, until = In
     const d = e.decisions[0]!
     const clsUsd = e.decisions.reduce((n, x) => n + classifierUsd(x), 0)
     out.parts.classifier -= clsUsd
+    tasks.push(-clsUsd)
     if (!changed(d)) continue
     // A started session's own routed first prompt: its turns all count in the parent's task already.
     if (e.turns.length && e.turns.every(t => t.task)) continue
@@ -528,6 +521,7 @@ export function balance(records: readonly Entry[], since = -Infinity, until = In
     if (movesDown(d.where, d.from, d.to)) out.parts.cheaper += gain
     else out.parts.escalation += gain
     out.parts.rework -= rework
+    tasks[tasks.length - 1]! += gain - rework
     const r = row(d.to.model)
     r.tasks++
     r.usd += actual + clsUsd
@@ -541,6 +535,7 @@ export function balance(records: readonly Entry[], since = -Infinity, until = In
   out.usd = p.cheaper + p.escalation + p.rework + p.classifier
   out.usdNoRework += p.classifier
   if (out.routed) {
+    out.interval = bootstrap(tasks)
     const w = wilson(out.routed - fails, out.routed)
     out.accuracy = { pct: (1 - fails / out.routed) * 100, low: w.low * 100, high: w.high * 100 }
   }
@@ -588,16 +583,12 @@ export function withTranscripts(records: readonly Entry[], scans: readonly Usage
   return filled.size ? records.map(r => (r.kind === 'turn' && filled.get(r)) || r) : [...records]
 }
 
-function add(s: Summary, r: Entry, taken: Set<string>, reworked: Map<string, Failure>, c: Compare) {
-  // A subagent on its own model is the person's pick: priced against itself, so it saves nothing.
-  if (r.kind === 'turn') addTurn(s, r, neutralAgent(r) ? null : c)
+function add(s: Summary, r: Entry, taken: Set<string>, c: Compare) {
+  // A turn the router did not set is the person's pick: priced against itself, so it saves nothing.
+  if (r.kind === 'turn') addTurn(s, r, routedTurn(r) ? c : { model: r.model, effort: r.effort ?? 'medium' })
   else if (r.kind === 'decision') {
     addDecision(s, r, taken.has(takenKey(r.chat, r.ts)))
     s.classifierUsd += classifierUsd(r)
-    if (routedDecision(r)) {
-      s.routed++
-      s.rework += reworked.get(takenKey(r.chat, r.ts))?.weight ?? 0
-    }
   } else if (r.kind === 'accept' && r.outcome === 'declined') s.declined++
 }
 
@@ -634,8 +625,7 @@ export function summarize(records: readonly Entry[], now: number, c: Compare = n
   const ranges = Object.entries(periodRanges(now)) as [Period, [number, number]][]
   const out = Object.fromEntries(ranges.map(([k]) => [k, empty()])) as Record<Period, Summary>
   const taken = takenSet(records)
-  const reworked = reworkedSet(records)
-  for (const r of records) for (const [k, [from, to]] of ranges) if (r.ts >= from && r.ts < to) add(out[k], r, taken, reworked, c)
+  for (const r of records) for (const [k, [from, to]] of ranges) if (r.ts >= from && r.ts < to) add(out[k], r, taken, c)
   return Object.fromEntries(ranges.map(([k]) => [k, finish(out[k])])) as Report
 }
 
@@ -646,10 +636,9 @@ type Slot = { day: string; start: number; end: number }
 function sumSlots(records: readonly Entry[], slots: readonly Slot[], c: Compare): ChartPoint[] {
   const sums = slots.map(() => empty())
   const taken = takenSet(records)
-  const reworked = reworkedSet(records)
   for (const r of records) {
     const i = slots.findIndex(x => r.ts >= x.start && r.ts < x.end)
-    if (i >= 0) add(sums[i]!, r, taken, reworked, c)
+    if (i >= 0) add(sums[i]!, r, taken, c)
   }
   return slots.map((x, i) => ({ day: x.day, ...finish(sums[i]!) }))
 }
@@ -805,7 +794,7 @@ export const STATS_ROWS: readonly [string, (s: Summary) => string][] = [
   ['Saved (cheaper model)', s => usd(s.savedUsd)],
   ['Extra cost (stronger model)', s => usd(-s.extraUsd)],
   ['Classifier', s => usd(-s.classifierUsd)],
-  ['Balance', s => `${usd(s.balanceUsd)} (${Math.round(s.balancePct)} %)`],
+  ['Gross balance (before re-work)', s => `${usd(s.balanceUsd)} (${Math.round(s.balancePct)} %)`],
   [`Vs. always ${REFERENCE.model} ${REFERENCE.effort}`, s => `${usd(s.vsReferenceUsd)} (${Math.round(s.vsReferencePct)} %)`],
   ['Cost per turn', s => usd(s.perTurnUsd)],
   ['Turns unknown / unpriced', s => `${s.unknownTurns} / ${s.unpricedTurns}`],
@@ -825,7 +814,7 @@ const NOTE_COMPARE = (c: Compare) => c && 'mix' in c
   : "Compared with the chat's first model (option compareWith: first)."
 
 const NOTE =
-  "An estimate: tokens × list prices in core/prices.ts. Cost without router prices each turn on the model it would have run on without the router; a routed subagent also counts the main chat's context its requests did not read; a turn after the router switched models counts the cache it rewrote. Balance = cost without router − cost with router (the work plus the classifier). Vs. always Opus medium prices the same tokens on Opus for every chat, whatever its own pick, minus the cost with router; cost per turn is the cost with router over the priced turns. Effort is not re-priced: how many tokens another effort would have taken is not known."
+  "An estimate: tokens × list prices in core/prices.ts. Cost without router prices each turn on the model it would have run on without the router; a routed subagent also counts the main chat's context its requests did not read; a turn after the router switched models counts the cache it rewrote. Only turns the router set are priced against another model; a turn on the person's own pick costs the same on both sides. Gross balance = cost without router − cost with router (the work plus the classifier), before re-work: the headline is the net per task below. Vs. always Opus medium prices the same tokens on Opus for every chat, whatever its own pick, minus the cost with router; cost per turn is the cost with router over the priced turns. Effort is not re-priced: how many tokens another effort would have taken is not known."
 
 export const STATS_COLUMNS = ['Today', '7 days', 'Total'] as const
 
@@ -840,6 +829,7 @@ export function statsText(r: Report, c: Compare = null, b?: Balance): string {
   const w = Math.max(...rows.map(x => x.label.length)) + 2
   const line = (n: string, cells: readonly string[]) => `${n.padEnd(w)}${cells.map((t, i) => (i < 2 ? t.padEnd(16) : t)).join('')}`
   return [
+    ...(b ? [heroText(b), ''] : []),
     line('', STATS_COLUMNS),
     ...rows.map(x => line(x.label, x.cells)),
     '',
@@ -900,7 +890,7 @@ thead th { color: var(--muted); font-weight: 500; }
 <body><main>
 <h1>Prompt Router stats</h1>
 <p>${NOTE} ${NOTE_COMPARE(c)}</p>
-<div class="big">${usd(r.week.balanceUsd)} <span style="font-size:15px;font-weight:400;color:var(--muted)">balance, last 7 days</span></div>
+<div class="big">${b ? `${isRough(b) ? '~' : ''}${signed(b.usd)} <span style="font-size:15px;font-weight:400;color:var(--muted)">saved after re-work, total${intervalText(b) ? ` · ${intervalText(b)}` : ''}</span>` : `${usd(r.week.balanceUsd)} <span style="font-size:15px;font-weight:400;color:var(--muted)">gross balance, last 7 days</span>`}</div>
 <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Balance per day"><line class="axis" x1="${pad}" x2="${W - pad}" y1="${zero}" y2="${zero}"/>${bars}</svg>
 <div class="days"><span>${first}</span><span>balance per day</span><span>${last}</span></div>
 <div class="wrap"><table><thead><tr><th></th><th>Today</th><th>7 days</th><th>Total</th></tr></thead><tbody>${table}</tbody></table></div>
@@ -999,6 +989,16 @@ export const balanceParts = (b: Balance) => [
 export const unlinkedNote = (b: Balance) =>
   b.unlinkedSessions ? `${b.unlinkedSessions} ${b.unlinkedSessions === 1 ? 'session the router started is' : 'sessions the router started are'} priced on ${b.unlinkedSessions === 1 ? 'its' : 'their'} own first model (logged before sessions were linked)` : ''
 
+// "95 %: +$34.00 to +$217.00", or '' with no interval.
+export const intervalText = (b: Balance) => (b.interval ? `95 %: ${signed(b.interval.low)} to ${signed(b.interval.high)}` : '')
+
+// The headline: the money after re-work with its interval, the one number to quote (the pane's
+// "You saved" and /router stats).
+export function heroText(b: Balance): string {
+  const word = b.usd < 0 ? 'The router cost' : 'You saved'
+  return `${word} ${isRough(b) ? '~' : ''}${usd(Math.abs(b.usd))} after re-work (total, estimated${intervalText(b) ? `; ${intervalText(b)}` : ''})`
+}
+
 export const accuracyText = (b: Balance) => (b.accuracy ? `${Math.round(b.accuracy.pct)} % (95 %: ${Math.round(b.accuracy.low)}–${Math.round(b.accuracy.high)} %)` : '–')
 
 // The per-model table as rows of cells, header first.
@@ -1010,13 +1010,13 @@ export function modelTable(b: Balance): string[][] {
 }
 
 const BALANCE_NOTE =
-  'Per task: a routed task (its prompt, the prompts that fixed or went on with it, its subagents, the classifier), its turns priced on the model they would have run on without the router, as in the table above. Re-work: the re-done prompts of a task whose answer failed, by the failure weight; they come off the money, as a good answer would have spared them. Without re-work: the money if every follow-up would have run anyway, the upper bound. Accuracy: the share of routed tasks with no sign of failure.'
+  'Per task: a routed task (its prompt, the prompts that fixed or went on with it, its subagents, the classifier), its turns priced on the model they would have run on without the router, as in the table above. Re-work: the re-done prompts of a task whose answer failed, by the failure weight; they come off the money, as a good answer would have spared them. Without re-work: the money if every follow-up would have run anyway, the upper bound. The 95 % interval is a bootstrap over the tasks. Accuracy: the share of routed tasks with no sign of failure, by the failure weights (estimates, tuned on the same log).'
 
 // /router stats: the balance per task, under the token table.
 export function balanceText(b: Balance): string {
   const lines = [
     'Per task (total, estimated)',
-    `Money      ${signed(b.usd)}`,
+    `Money      ${signed(b.usd)}${intervalText(b) ? ` (${intervalText(b)})` : ''}`,
     `Without re-work ${signed(b.usdNoRework)} (upper bound)`,
     ...balanceParts(b).map(([, label, v]) => `  ${label.padEnd(15)}${signed(v)}`),
     `Accuracy   ${accuracyText(b)}`,
@@ -1036,7 +1036,7 @@ function balanceHtml(b: Balance): string {
   const table = t.length > 1 ? `<div class="wrap"><table><thead><tr>${t[0]!.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${t.slice(1).map(r => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>` : ''
   const parts = balanceParts(b).map(([, label, v]) => `<tr><th>${label}</th><td>${signed(v)}</td></tr>`).join('')
   return `<h2>Per task</h2>
-<div class="big">${isRough(b) ? '~' : ''}${signed(b.usd)} <span style="font-size:15px;font-weight:400;color:var(--muted)">total, estimated</span></div>
+<div class="big">${isRough(b) ? '~' : ''}${signed(b.usd)} <span style="font-size:15px;font-weight:400;color:var(--muted)">total, estimated${intervalText(b) ? ` · ${intervalText(b)}` : ''}</span></div>
 <p>${sampleNote(b)} · without re-work ${signed(b.usdNoRework)} (upper bound)${unlinkedNote(b) ? ` · ${unlinkedNote(b)}` : ''}</p>
 <div class="wrap"><table><tbody>${parts}<tr><th>Accuracy</th><td>${accuracyText(b)}</td></tr></tbody></table></div>
 ${table}
