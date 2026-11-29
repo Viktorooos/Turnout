@@ -23,7 +23,7 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-saved-cache-dark.svg"><img src="images/pane-saved-cache-light.svg" alt="You saved $270.93 this month, 6.5 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-saved-cache-dark.svg"><img src="images/pane-saved-cache-light.svg" alt="You saved $103.50 this month after re-work, 3 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-this-chat-dark.svg"><img src="images/pane-this-chat-light.svg" alt="This chat: model, effort and context fill; What you got: tokens kept out, cheaper picks, weekly limit" width="100%"></picture></td>
 </tr>
 <tr>

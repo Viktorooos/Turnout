@@ -8,10 +8,10 @@ The author's own month with the router: 31 Oct – 29 Nov 2026, one person, Clau
 
 | | |
 | --- | --- |
-| Prompts routed | **2,526** in **502** routed tasks |
-| Where they went | here 1,006 · new session 619 · subagent 507 · kept as is 394 |
+| Prompts routed | **2,547** in **503** routed tasks |
+| Where they went | here 1,009 · new session 632 · subagent 509 · kept as is 401 |
 | After re-work (the main number) | **+$104** (95 %: +$45 to +$165), about $0.21 a task |
-| Cost without router → with router, before re-work | $3,954 → $3,718: $235 saved, 5.9 % less |
+| Cost without router → with router, before re-work | $3,969 → $3,733: $235 saved, 5.9 % less |
 | Tasks with no sign of failure | **92 %** (95 %: 90–94 %) |
 | Classifier (Haiku, 2,449 calls) | **$1.55 in all**, about $0.0005 a prompt · median wait **3.2 s**, 90th percentile 4.4 s |
 
@@ -27,7 +27,7 @@ An **estimate** from list prices. The pane, `/router stats` and the stats page u
 | --- | --- |
 | **Without router** | Each turn's tokens priced on the compared model (`compareWith`) |
 | **With router** | What the tokens really cost, the classifier included |
-| **Saved** | The difference, the classifier included. November: **$234.71**, 5.9 % less |
+| **Saved** | The difference, the classifier included. November: **$234.73**, 5.9 % less |
 | **Extra cost** | A stronger model the router picked, shown apart, never hidden |
 | **Balance per task** | A task's turns on the model they would have run on, minus what they cost, minus re-work |
 

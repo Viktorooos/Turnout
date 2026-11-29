@@ -1,5 +1,7 @@
 <div align="center">
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Prompt Router: the right place, model and effort for every prompt. Measured: $103.50 saved this month after re-work." width="100%"></picture>
+
 <h1>🧭 Claude Prompt Router</h1>
 
 **Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
@@ -25,6 +27,10 @@ Every reply in a long chat re-reads the whole context, so a side question there 
 - **Model:** Haiku, Sonnet, Opus, Fable for the rare hardest case. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
 - **Effort:** low to max, judged per prompt. A one-level change is made for you with a toast (`/router undo` puts it back); a bigger jump is asked first.
 - **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. `/router skip` sends your next prompt past the router.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg"><img src="docs/images/how-it-works-light.svg" alt="Your prompt goes to the classifier, one small call per prompt. It is kept as is, stays here, goes to a subagent or to a new session. ask: you pick. auto: applied, with a short notice." width="100%"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/features-dark.svg"><img src="docs/images/features-light.svg" alt="Nine features: routes every prompt, picks model and effort, never breaks your cache, watches the context, shows what it saved, cache countdown, a pane beside the chat, no call for plain replies, local with your rules" width="100%"></picture>
 
 ## Install
 
@@ -65,6 +71,15 @@ When a prompt does not belong in this chat, the agent asks before it starts:
 
 A one-level effort change needs no question: `Effort: Low (was Medium), small follow-up to the last fix · /router undo`.
 
+`/router panel` opens the pane beside the chat (Claude Code): what the router saved, this chat's model, effort and context, the cache countdown and every setting. Savings are the author's measured November, the rest is sample data ([more](docs/details.md#the-pane)).
+
+<table>
+<tr>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-saved-cache-dark.svg"><img src="docs/images/pane-saved-cache-light.svg" alt="You saved $103.50 this month after re-work, 3 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-this-chat-dark.svg"><img src="docs/images/pane-this-chat-light.svg" alt="This chat: model, effort and context fill; What you got: tokens kept out, cheaper picks, weekly limit" width="100%"></picture><br><br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-settings-a-dark.svg"><img src="docs/images/pane-settings-a-light.svg" alt="Settings: Router on or off, and Model and effort" width="100%"></picture></td>
+</tr>
+</table>
+
 ## Compared
 
 From each project's README, November 2026. Corrections welcome.
@@ -81,6 +96,8 @@ From each project's README, November 2026. Corrections welcome.
 
 Where they win: proxies work with any client and many providers, NadirClaw classifies in milliseconds, claude-router has more classifier backends. This router is for people who stay in Claude Code and want the chat itself kept small.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms-dark.svg"><img src="docs/images/platforms-light.svg" alt="Claude Code, OpenCode and orchestrators that run the real claude, compared" width="100%"></picture>
+
 <a id="measured-results"></a>
 ## Measured results
 
@@ -88,9 +105,9 @@ The author's month, 31 Oct – 29 Nov 2026, Claude Code, `classifier: haiku`:
 
 | | |
 | --- | --- |
-| Prompts routed | **2,526** in **502** tasks |
+| Prompts routed | **2,547** in **503** tasks |
 | After re-work | **+$104** (95 %: +$45 to +$165) |
-| Without → with router, before re-work | $3,954 → $3,718: $235 saved, 5.9 % less |
+| Without → with router, before re-work | $3,969 → $3,733: $235 saved, 5.9 % less |
 | Tasks with no sign of failure | **92 %** |
 | Classifier, all calls | **$1.55** |
 
