@@ -555,6 +555,16 @@ test('the log keeps no words of the prompt or the classifier reply', async () =>
   assert.doesNotMatch(log, /stripe|billing/)
 })
 
+test('/router skip: the next prompt goes on with no classifier call, the one after is routed', async () => {
+  const { hooks, calls } = await setup({ reply: PICK.subagent, history: ongoing(S) })
+  assert.match(said(await send(hooks, S, '/router skip')), /next prompt/i)
+  const out = await send(hooks, S, 'run this on opus, no questions')
+  assert.equal(said(out), 'run this on opus, no questions')
+  assert.equal(named(calls, 'session.prompt').length, 0)
+  await send(hooks, S, 'run the tests')
+  assert.equal(named(calls, 'session.prompt').length, 1)
+})
+
 test('a prompt starting with ! skips the router once and goes on without the !', async () => {
   const { hooks, calls } = await setup({ reply: PICK.subagent, history: ongoing(S) })
   const out = await send(hooks, S, '! run this on opus, no questions')

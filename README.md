@@ -24,7 +24,7 @@ Every reply in a long chat re-reads the whole context, so a side question there 
 - **Where:** stays here, goes to a subagent (short result back, context stays small) or to a new session (unrelated work, or the chat is full).
 - **Model:** Haiku, Sonnet, Opus, Fable for the rare hardest case. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
 - **Effort:** low to max, judged per prompt. A one-level change is made for you with a toast (`/router undo` puts it back); a bigger jump is asked first.
-- **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. Start a prompt with `!` to skip the router for it.
+- **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. `/router skip` sends your next prompt past the router.
 
 ## Install
 
@@ -104,7 +104,7 @@ One user, one month, list-price estimates, no control group. Method, ranges and 
 
 **What does it cost?** About $0.0005 per prompt with Haiku, $1.55 for the author's 2,449 calls.
 
-**How do I turn it off?** `/router off` (remembered), or start a prompt with `!` to send just that one past the router. Uninstall as above.
+**How do I turn it off?** `/router off` (remembered), or `/router skip` to send just the next prompt past it. (A leading `!` is Claude Code's bash mode; the router leaves those lines alone.) Uninstall as above.
 
 **What if the classifier fails or times out?** The prompt runs unchanged in this chat, as if the router were off. The error goes to the mod's log.
 

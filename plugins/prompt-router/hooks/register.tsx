@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, bypassed, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, shellInput, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
@@ -78,6 +78,8 @@ let turnLevel: Level | null = null
 let hold: { level: Level; base: string } | null = null
 // The effort the router's last quiet change replaced, for /router undo ('' = nothing to undo).
 let undoTo: Level | '' = ''
+// /router skip: the next prompt goes on as typed.
+let skipNext = false
 let lastEffort = ''
 // The model the mod puts on main-chat requests when the model setting could not be changed,
 // and the model the engine named when it took over.
@@ -697,13 +699,12 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   if (!enabled || e.command || e.isMeta) return e
   if (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge') return e
   const text = typed(e.text)
-  if (!text || text.startsWith('/')) return e
+  if (!text || text.startsWith('/') || shellInput(text)) return e
   undoTo = ''
-  // "!" first: this prompt goes on as typed, with no classifier call and nothing noted.
-  const own = bypassed(text)
-  if (own !== null) {
-    const at = e.text.indexOf(text)
-    return { ...e, text: at < 0 ? own : `${e.text.slice(0, at)}${own}${e.text.slice(at + text.length)}` }
+  // After /router skip: this prompt goes on as typed, with no classifier call and nothing noted.
+  if (skipNext) {
+    skipNext = false
+    return e
   }
   lastPromptKey = promptKey(text)
   lastRedo = isRedo(text)
@@ -1135,7 +1136,7 @@ export const register: Register = (on, options) => {
     lastTurnModel = ''
     manualUp = false
     await loadOptions($)
-    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, undo, or the panel', argumentHint: '[off|on|stats|undo|panel]' })
+    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, undo, skip, or the panel', argumentHint: '[off|on|stats|undo|skip|panel]' })
     await $.tool.register({
       name: 'test',
       description: 'Test the Prompt Router classifier: runs each case through the same model call as a live prompt and returns one line per case (id, where, model, effort, why).',
@@ -1439,6 +1440,10 @@ export const register: Register = (on, options) => {
       await applyLevel($, back)
       return { text: `Effort back to ${NAMES[back]}.` }
     }
+    if (arg === 'skip') {
+      skipNext = true
+      return { text: 'The router skips your next prompt in this chat.' }
+    }
     if (arg === 'panel' || arg === 'pane') {
       const r = await $.ui.open({ id: PANE, title: PANE_TITLE })
       return { text: r.isPlaced ? 'Prompt Router pane opened.' : `The Prompt Router pane could not open${r.reason ? `: ${r.reason}` : ''}.` }
@@ -1472,7 +1477,7 @@ export const register: Register = (on, options) => {
         ...describeOptions(opts).map(l => `  ${l}`),
         cfgNote,
         ...(cfg.stats === 'on' ? [`Savings compared with ${compareLabel(compareNow())}${cfg.compareWith === 'history' && !history ? (historyComputing ? ' (history still being counted)' : ' (no history from before the router)') : ''}.`] : []),
-        'Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set). Start a prompt with ! to skip the router for it.',
+        'Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set), /router skip (the next prompt goes on without the router).',
         'The pane beside the chat: /router panel.',
       ].filter(Boolean).join('\n'),
     }

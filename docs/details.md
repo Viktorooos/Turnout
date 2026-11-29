@@ -93,7 +93,8 @@ Every decision, `ask` or `auto`, subagents and savings work as in Claude Code.
 | `/router stats` — savings as a text table | ✅ (and a page with a 30-day graph) | ✅ |
 | `/router off` / `/router on` — turn it off or on, remembered | ✅ | ✅ |
 | `/router undo` — put back the effort the router just set | ✅ | |
-| `!` at the start of a prompt — skip the router for that prompt | ✅ | ✅ |
+| `/router skip` — the next prompt goes past the router (OpenCode also takes a leading `!` when it reaches the plugin) | ✅ | ✅ |
+| Bash mode lines (`! ls` in Claude Code) are never routed | ✅ | |
 
 Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `router_session` and `router_stats` (OpenCode).
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { bigJump, bypassed, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
+import { bigJump, bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
 
 // Canned classifier replies; nothing here calls a real model.
 const PICK = {
@@ -314,7 +314,7 @@ test('/router off, on and status', async ($: any, on: any) => {
   expect(seen.prompts).toEqual([])
   const status = await $.command.run({ command: 'router', args: '' })
   expect(status.text).toMatch(/^Prompt Router is off \(classifier haiku, effort mode auto, model mode ask\)\./)
-  expect(status.text).toMatch(/Commands: \/router off, \/router on, \/router stats, \/router undo .*Start a prompt with ! to skip the router/)
+  expect(status.text).toMatch(/Commands: \/router off, \/router on, \/router stats, \/router undo .*\/router skip/)
   const back = await $.command.run({ command: 'router', args: 'on' })
   expect(back.text).toBe('Prompt Router is on.')
   await submit($, 'run the tests')
@@ -1772,10 +1772,12 @@ test('/router undo puts back the effort the router just set', async ($: any, on:
   expect(seen.sets).toEqual(['low', 'medium'])
 })
 
-test('a prompt starting with ! skips the router once and goes on without the !', async ($: any, on: any) => {
+test('/router skip: the next prompt goes on as typed, with no classifier call; the one after is routed', async ($: any, on: any) => {
   const seen = engine(on, PICK.subagent)
   await start($)
-  await submit($, '! run this on opus, no questions')
+  const r = await $.command.run({ command: 'router', args: 'skip' })
+  expect(r.text).toMatch(/next prompt/i)
+  await submit($, 'run this on opus, no questions')
   expect(seen.prompts.length).toBe(0)
   expect(seen.sent).toEqual(['run this on opus, no questions'])
   expect(seen.sets).toEqual([])
@@ -1783,7 +1785,19 @@ test('a prompt starting with ! skips the router once and goes on without the !',
   expect(seen.prompts.length).toBe(1)
 })
 
-test('bypassed and bigJump', () => {
+test('bash mode input and output are never routed and get no note', async ($: any, on: any) => {
+  const seen = engine(on, PICK.subagent)
+  await start($)
+  await submit($, '<bash-input>napis nakupni seznam</bash-input>')
+  await submit($, '<bash-stdout>zsh: command not found: napis</bash-stdout><bash-stderr></bash-stderr>')
+  expect(seen.prompts.length).toBe(0)
+  expect(seen.sent.join(' ')).not.toMatch(/Where should this go|Prompt Router/)
+})
+
+test('shellInput and bigJump', () => {
+  expect(shellInput('<bash-input>ls</bash-input>')).toBe(true)
+  expect(shellInput('<bash-stdout>x</bash-stdout>')).toBe(true)
+  expect(shellInput('explain <bash-input> tags')).toBe(false)
   expect(bypassed('!  do it on opus')).toBe('do it on opus')
   expect(bypassed('!!redo')).toBeNull()
   expect(bypassed('fix it!')).toBeNull()

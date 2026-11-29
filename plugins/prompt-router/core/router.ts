@@ -162,8 +162,14 @@ export function bigJump(now: Level | '', to: Level) {
 }
 
 // A prompt that starts with "!" skips the router once; the text it goes on with, or null.
+// OpenCode only: in Claude Code "!" opens bash mode, so the prompt never gets here (/router skip there).
 export function bypassed(text: string) {
   return text.startsWith('!') && !text.startsWith('!!') ? text.slice(1).trimStart() : null
+}
+
+// Bash mode's input or output echoed into the chat ("! ls" in Claude Code): not a prompt to route.
+export function shellInput(text: string) {
+  return /^<(bash-input|bash-stdout|bash-stderr)>/.test(text)
 }
 
 // A model the router may offer: an unknown or unavailable one keeps the chat's current model

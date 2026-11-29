@@ -54,7 +54,7 @@ export default {
     "  compareWith: first (default)",
     "  savingsIn: limit (default)",
     "Savings compared with the chat's first model.",
-    "Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set). Start a prompt with ! to skip the router for it.",
+    "Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set), /router skip (the next prompt goes on without the router).",
     "The pane beside the chat: /router panel."
   ]
 } as Record<string, unknown>
