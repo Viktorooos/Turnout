@@ -23,7 +23,7 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-saved-cache-dark.svg"><img src="images/pane-saved-cache-light.svg" alt="You saved $270.93 this month, 6.5 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-saved-cache-dark.svg"><img src="images/pane-saved-cache-light.svg" alt="You saved $103.50 this month after re-work, 3 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="images/pane-this-chat-dark.svg"><img src="images/pane-this-chat-light.svg" alt="This chat: model, effort and context fill; What you got: tokens kept out, cheaper picks, weekly limit" width="100%"></picture></td>
 </tr>
 <tr>
@@ -93,7 +93,8 @@ Every decision, `ask` or `auto`, subagents and savings work as in Claude Code.
 | `/router stats` — savings as a text table | ✅ (and a page with a 30-day graph) | ✅ |
 | `/router off` / `/router on` — turn it off or on, remembered | ✅ | ✅ |
 | `/router undo` — put back the effort the router just set | ✅ | |
-| `!` at the start of a prompt — skip the router for that prompt | ✅ | ✅ |
+| `/router skip` — the next prompt goes past the router (OpenCode also takes a leading `!` when it reaches the plugin) | ✅ | ✅ |
+| Bash mode lines (`! ls` in Claude Code) are never routed | ✅ | |
 
 Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `router_session` and `router_stats` (OpenCode).
 
@@ -104,7 +105,7 @@ Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `rout
 | Claude Code unit tests | `cd plugins/prompt-router && claude plugin test . && node --test test/node/` |
 | Plugin manifest | `cd plugins/prompt-router && claude plugin validate .` |
 | OpenCode and shared tests | `node --test adapters/*/test/` |
-| README pictures | `node images/generate.mjs` |
+| README pictures | `node images/generate.mjs` (SVG), `node images/demo.mjs` (GIFs; macOS Quick Look + ffmpeg) |
 | Live eval | ask Claude to run `mcp__prompt-router__test` with `file` = `plugins/prompt-router/test/cases.json`, `runs` = `3`, `out` = a TSV, then `python3 -I plugins/prompt-router/test/eval.py <out.tsv>` |
 
 Unit tests use canned classifier replies, no model calls.

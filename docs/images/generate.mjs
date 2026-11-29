@@ -30,8 +30,8 @@ const THEMES = {
   },
 }
 
-// Drawing helpers for one theme.
-function kit(mode) {
+// Drawing helpers for one theme (demo.mjs draws the GIF frames with them too).
+export function kit(mode) {
   const dark = mode === 'dark'
   const T = THEMES[mode]
   const i = dark ? 1 : 0 // the lighter tone of each pair reads on dark
@@ -83,12 +83,14 @@ function smooth(pts) {
 }
 
 // The author's measured balance per day, 1–29 November 2026 (1 Nov is a Sunday), from byDay() in
-// core/stats.ts on their own log (compareWith: first). The month's totals are the pane's own numbers.
-const DAYS = [-0.13, -0.51, -11.66, -0.01, -0.03, 0.48, -0.02, 5.09, 3.93, 1.73, 11.86, 8.26, 15.52, 5.71, 92, 3.65, 0, 2.65, 5.52, 2.87, 6.41, -0.01, 21.27, 11.27, 7.04, 59.32, 4.91, 12.75, 1.07]
-const WITHOUT = 4150.41
-const WITH = 3877.95
-const SAVED = 270.93 // the pane's balance: without − with − the classifier ($1.53)
-const LESS = `${(SAVED / WITHOUT * 100).toFixed(1)} % less`
+// core/stats.ts on their own log (compareWith: first). The month's totals are the pane's own numbers:
+// summarize() for without / with (classifier $1.55 included), balance() for the net after re-work.
+const DAYS = [-0.13, 0, -6.14, -0.01, -0.03, 0.48, -0.02, 5.8, 3.92, 1.28, 13.97, 9.62, 17.66, 5.16, 56.39, 3.77, 0, 2.88, 6.81, 3.39, 7.75, -0.01, 24.66, 11.7, 7.81, 34.33, 5, 17.35, 1.35]
+const WITHOUT = 3969.42
+const WITH = 3734.69
+const SAVED = 103.5 // "You saved": the net after re-work (balance().usd), as README's +$104
+const RANGE = '95 %: +$45 to +$165' // balance().interval, as in README
+const LESS = `${Math.round(SAVED / WITHOUT * 100)} % less` // the pane rounds to a whole percent
 const HOVER = 14 // Sun 15 Nov
 const DIP = 2 // 3 Nov, the month's lowest day
 
@@ -205,7 +207,7 @@ function savedCache(K) {
   const W = 480
   let o = card(8, 8, W - 16, 452)
   o += tile(28, 28, C.green, 'coin') + t(78, 42, 'You saved', { w: 600, size: 14 })
-  o += t(78, 60, "compared with keeping each chat's first model", { size: 11, fill: T.mute })
+  o += t(78, 60, `vs. each chat's first model, after re-work (${RANGE})`, { size: 11, fill: T.mute })
   let x = 28
   for (const [k, label] of Object.entries(PERIOD_LABELS)) {
     const c = chip(x, 96, label, k === 'month')
@@ -251,7 +253,7 @@ function thisChat(K) {
     soft(x, y, w, h) + t(x + 14, y + 24, a, { size: 11.5, fill: T.mute }) + t(x + 14, y + 46, b, { w: 700, size: 16 }) + t(x + 14, y + 66, c, { size: 10.5, fill: T.mute }) + (d ? t(x + 14, y + 80, d, { size: 10.5, fill: T.mute }) : '')
   o += mini(24, 308, 208, 92, 'Kept out of your chat', '172.7 M tokens', 'read by subagents instead,', '≈ 863 full contexts')
   o += mini(244, 308, 212, 92, 'Cheaper picks saved', '$291.83', '≈ 25 % of your weekly limit;', 'stronger picks used $19.37')
-  o += mini(24, 410, W - 48, 70, 'Weekly limit, all in', '≈ 24 % less', `+${usd(SAVED)}; 1 % of your limit ≈ $11.50, measured`)
+  o += mini(24, 410, W - 48, 70, 'Weekly limit, all in', `≈ ${Math.round(SAVED / 11.5)} % less`, `+${usd(SAVED)}; 1 % of your limit ≈ $11.50, measured`)
   return K.svg(W, 500, o)
 }
 
@@ -311,17 +313,17 @@ function details(K) {
   const { T, C, t, rect, card, soft, tile } = K
   const W = 480
   let o = card(8, 8, W - 16, 384)
-  o += tile(28, 28, C.violet, 'chart') + t(78, 42, 'Details', { w: 600, size: 14 }) + t(78, 60, 'Balance +$3.12 · 94 % right', { size: 11.5, fill: T.mute })
+  o += tile(28, 28, C.violet, 'chart') + t(78, 42, 'Details', { w: 600, size: 14 }) + t(78, 60, 'Balance +$103.50 · 92 % right', { size: 11.5, fill: T.mute })
   o += soft(24, 90, W - 48, 128, 14)
-  o += t(40, 118, 'Router balance', { size: 12, fill: T.mute }) + t(40, 160, '+$3.12', { size: 32, w: 700, fill: C.green, ls: '-.02em' }) +
-    t(40, 182, 'vs. your own picks, classifier included', { size: 11, fill: T.mute }) + t(40, 206, 'Decisions right · 95 %: 88–97 %', { size: 11, fill: T.mute })
-  const cx = 384, cy = 154, r = 38, circ = 2 * Math.PI * r, lo = 0.88, hi = 0.97, p = 0.94
+  o += t(40, 118, 'Router balance', { size: 12, fill: T.mute }) + t(40, 160, '+$103.50', { size: 32, w: 700, fill: C.green, ls: '-.02em' }) +
+    t(40, 182, 'vs. your own picks, classifier included', { size: 11, fill: T.mute }) + t(40, 206, 'Decisions right · 95 %: 90–94 %', { size: 11, fill: T.mute })
+  const cx = 384, cy = 154, r = 38, circ = 2 * Math.PI * r, lo = 0.90, hi = 0.94, p = 0.92
   o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.violet}" stroke-opacity="${T.tile}" stroke-width="9"/>`
   o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.violet}" stroke-opacity=".4" stroke-width="9" stroke-dasharray="${n((hi - lo) * circ)} ${n(circ)}" stroke-dashoffset="${n(-lo * circ)}" transform="rotate(-90 ${cx} ${cy})"/>`
   o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.violet}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${n(p * circ - 6)} ${n(circ)}" transform="rotate(-90 ${cx} ${cy})"/>`
-  o += t(cx, cy + 2, '94%', { anchor: 'middle', size: 19, w: 700 }) + t(cx, cy + 18, 'right', { anchor: 'middle', size: 10.5, fill: T.mute })
-  o += t(28, 252, 'Where tasks went', { w: 600, size: 12.5 }) + t(W - 28, 252, '117 tasks', { anchor: 'end', size: 12, fill: T.mute })
-  const parts = [['opus', 0.58, VIOLETS[0], 68, '$0.88'], ['haiku', 0.24, VIOLETS[1], 28, '$0.06'], ['sonnet', 0.18, VIOLETS[2], 21, '$0.36']]
+  o += t(cx, cy + 2, '92%', { anchor: 'middle', size: 19, w: 700 }) + t(cx, cy + 18, 'right', { anchor: 'middle', size: 10.5, fill: T.mute })
+  o += t(28, 252, 'Where tasks went', { w: 600, size: 12.5 }) + t(W - 28, 252, '503 tasks', { anchor: 'end', size: 12, fill: T.mute })
+  const parts = [['opus', 0.66, VIOLETS[0], 328, '$2.12'], ['haiku', 0.17, VIOLETS[1], 88, '$1.07'], ['sonnet', 0.17, VIOLETS[2], 86, '$1.12']]
   const bw = W - 56
   let bx = 28
   o += `<defs><clipPath id="pill"><rect x="28" y="266" width="${bw}" height="12" rx="6"/></clipPath></defs><g clip-path="url(#pill)">`
@@ -384,13 +386,16 @@ const DRAW = {
   'pane-saved-cache': savedCache, 'pane-this-chat': thisChat,
   'pane-settings-a': K => settings(K, 'a'), 'pane-settings-b': K => settings(K, 'b'), 'pane-details': details,
 }
-const written = []
-for (const mode of ['light', 'dark']) {
-  const K = kit(mode)
-  for (const [name, draw] of Object.entries(DRAW)) {
-    const file = `${name}-${mode}.svg`
-    writeFileSync(join(OUT, file), draw(K))
-    written.push(file)
+// Imported by demo.mjs for kit(): write the pictures only when run.
+if (import.meta.main) {
+  const written = []
+  for (const mode of ['light', 'dark']) {
+    const K = kit(mode)
+    for (const [name, draw] of Object.entries(DRAW)) {
+      const file = `${name}-${mode}.svg`
+      writeFileSync(join(OUT, file), draw(K))
+      written.push(file)
+    }
   }
+  console.log('wrote', written.join(', '))
 }
-console.log('wrote', written.join(', '))

@@ -62,6 +62,8 @@ type ChatState = {
   offer: { ts: number; where: Where; model: Model } | null
   // The router's own question was asked this turn: a turn that ends with the offer open declined it.
   routerAsked: boolean
+  // /router skip: the next prompt goes on as typed.
+  skip?: boolean
 }
 
 type Part = { type: string; text?: string; synthetic?: boolean }
@@ -448,6 +450,10 @@ export function routerPlugin(tool: ToolFn) {
         if (part) part.text = (part.text ?? '').replace(text, () => own)
         return
       }
+      if (st.skip) {
+        st.skip = false
+        return
+      }
       st.turnLevel = null
       st.offer = null
       st.routerAsked = false
@@ -494,6 +500,10 @@ export function routerPlugin(tool: ToolFn) {
         }
         return enabled ? 'Prompt Router is on.' : 'Prompt Router is off. Turn it back on with /router on.'
       }
+      if (arg === 'skip') {
+        chat(sid).skip = true
+        return 'The router skips your next prompt in this chat.'
+      }
       if (arg === 'stats') return statsTable(await stats.read(), Date.now(), compareTarget(cfg.compareWith))
       const st = chats.get(sid)
       const now = st?.seen ?? ''
@@ -502,7 +512,7 @@ export function routerPlugin(tool: ToolFn) {
         `This chat runs on ${st?.seenModel || 'an unknown model so far'}${st?.modelHold ? ' (held by the router)' : ''}, effort ${now ? NAMES[now] : 'unknown so far'}${st?.hold ? ` (held by the router: ${NAMES[st.hold.level]})` : ''}.`,
         `Options: ${source}.`,
         ...describeOptions(shown).map(l => `  ${tierLine(l)}`),
-        'Commands: /router off, /router on, /router stats.',
+        'Commands: /router off, /router on, /router stats, /router skip (the next prompt goes on without the router).',
       ].join('\n')
     }
 
