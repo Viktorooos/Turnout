@@ -1,0 +1,112 @@
+{
+  "name": "turnout",
+  "version": "1.0.0",
+  "description": "Before each prompt, picks where it belongs (this chat, a subagent or a new session), which model and which effort, and offers it",
+  "author": { "name": "Viktor Kadeřábek" },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "project": {
+      "type": "string",
+      "title": "Project",
+      "description": "What your chats are about, in a few words (e.g. a React and Django web app). Empty: a software project.",
+      "default": ""
+    },
+    "rules": {
+      "type": "string",
+      "title": "Extra rules",
+      "description": "Your own routing rules, appended to the classifier prompt and taking precedence (e.g. Database migrations: opus, high.)",
+      "default": ""
+    },
+    "language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Language for the reason and for the questions Claude asks (e.g. English, Czech). auto: the language of each prompt.",
+      "default": "auto"
+    },
+    "classifier": {
+      "type": "string",
+      "title": "Classifier model",
+      "description": "The model that makes the routing call on each prompt. haiku, the default, is the cheapest and fastest; sonnet is a little more accurate but slower; opus the most accurate but slowest and most expensive (it runs on every prompt).",
+      "default": "haiku",
+      "options": ["haiku", "sonnet", "opus"]
+    },
+    "effortDetection": {
+      "type": "string",
+      "title": "Effort detection",
+      "description": "The effort for a prompt that stays in this chat. auto (default): the router sets a one-level change by itself and shows a toast (/router undo puts it back); a jump of two or more levels is asked first. ask: Claude asks you before every change. off: the router never touches the effort. Replaces effortMode.",
+      "default": "auto",
+      "options": ["auto", "ask", "off"]
+    },
+    "firstChatDetection": {
+      "type": "string",
+      "title": "First-chat model detection",
+      "description": "On the first prompt of a new chat, checks whether the selected model fits the task. ask: Claude asks you before switching. auto: switches it by itself. off: never touches the model. Replaces modelMode.",
+      "default": "ask",
+      "options": ["ask", "auto", "off"]
+    },
+    "midChatModelDetection": {
+      "type": "string",
+      "title": "Mid-chat model detection",
+      "description": "A later prompt that stays here but fits another model. ask: Claude offers a subagent on that model or staying here. auto: Claude picks one itself with no question and says what it chose. off: only the effort is judged (modelMode off also turns this off).",
+      "default": "ask",
+      "options": ["ask", "auto", "off"]
+    },
+    "subagentSuggestions": {
+      "type": "string",
+      "title": "Subagent suggestions",
+      "description": "ask: Claude offers a subagent for a self-contained task, or one on another model mid-chat. auto: the subagent starts right away and Claude says so in one sentence. off: such a prompt stays in this chat.",
+      "default": "ask",
+      "options": ["ask", "auto", "off"]
+    },
+    "sessionSuggestions": {
+      "type": "string",
+      "title": "Session suggestions",
+      "description": "ask: Claude offers a new session for an unrelated task. off: such a prompt stays in this chat.",
+      "default": "ask",
+      "options": ["ask", "off"]
+    },
+    "newSessionAt": {
+      "type": "string",
+      "title": "New session when the chat is long",
+      "description": "Any prompt, once this chat holds this share of its model's context window, is offered as a new session (every reply here re-reads the whole context). off: only the classifier decides. Needs sessionSuggestions ask.",
+      "default": "50%",
+      "options": ["off", "40%", "50%", "60%", "70%"]
+    },
+    "notifications": {
+      "type": "string",
+      "title": "Notifications",
+      "description": "on: a toast after the router changes the model or effort by itself, and a label in the footer. off: neither; the changes still happen.",
+      "default": "on",
+      "options": ["on", "off"]
+    },
+    "stats": {
+      "type": "string",
+      "title": "Savings stats",
+      "description": "on: notes each routing decision and each turn's token use in ~/.claude/mods-logs/turnout-stats.jsonl (local only), shows the estimated saving in the footer and in /router stats. off: nothing is noted.",
+      "default": "on",
+      "options": ["on", "off"]
+    },
+    "openPane": {
+      "type": "string",
+      "title": "Open the pane by itself",
+      "description": "on: the Turnout pane opens when a session starts (from 144 terminal columns, 110 once you have opened it with /router panel), or else on your first prompt. off: only /router panel opens it.",
+      "default": "off",
+      "options": ["off", "on"]
+    },
+    "compareWith": {
+      "type": "string",
+      "title": "Compare savings with",
+      "description": "What the savings are measured against: first (the default): the model the chat started on, so only the router's switches count; a model at an effort for every chat (e.g. opus-medium), or history: the mix of models and efforts you ran before the router, weighted by tokens (counted once in the background from your transcripts; Opus medium until then). Repriced from the logged tokens, so old data follows the choice.",
+      "default": "first",
+      "options": ["first", "opus-medium", "opus-low", "opus-high", "opus-xhigh", "opus-max", "haiku-medium", "haiku-low", "haiku-high", "haiku-xhigh", "haiku-max", "sonnet-medium", "sonnet-low", "sonnet-high", "sonnet-xhigh", "sonnet-max", "fable-medium", "fable-low", "fable-high", "fable-xhigh", "fable-max", "history"]
+    },
+    "savingsIn": {
+      "type": "string",
+      "title": "Show savings as",
+      "description": "limit: the saving as a share of your weekly limit, once the limit has moved enough to measure (dollars until then). money: dollars at API list price.",
+      "default": "limit",
+      "options": ["limit", "money"]
+    }
+  }
+}

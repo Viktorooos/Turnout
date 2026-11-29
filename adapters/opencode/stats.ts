@@ -2,8 +2,8 @@
 // and the text table the router_stats tool and /router stats show.
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 
-import { parseLog, summarize } from '../../plugins/prompt-router/core/stats.ts'
-import type { Compare, Entry, Summary } from '../../plugins/prompt-router/core/stats.ts'
+import { parseLog, summarize } from '../../plugins/turnout/core/stats.ts'
+import type { Compare, Entry, Summary } from '../../plugins/turnout/core/stats.ts'
 
 const DAY = 86_400_000
 const KEEP_MS = 90 * DAY
@@ -99,7 +99,7 @@ export function statsTable(records: readonly Entry[], now: number, compare: Comp
   const w = head.map((_, i) => Math.max(...table.map(row => row[i].length)))
   const lines = table.map(row => row.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join('   ').trimEnd())
   return [
-    'Prompt Router savings',
+    'Turnout savings',
     '',
     ...lines,
     '',

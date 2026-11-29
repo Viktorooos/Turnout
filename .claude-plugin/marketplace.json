@@ -1,11 +1,11 @@
 {
-  "name": "prompt-router",
+  "name": "turnout",
   "owner": { "name": "Viktor Kadeřábek" },
-  "description": "Prompt Router: a Claude Code mod that routes each prompt to this chat, a subagent or a new session, with the right model and effort. This marketplace installs the Claude Code mod; the OpenCode adapter lives in the repo (see README)",
+  "description": "Turnout: a Claude Code mod that routes each prompt to this chat, a subagent or a new session, with the right model and effort. This marketplace installs the Claude Code mod; the OpenCode adapter lives in the repo (see README)",
   "plugins": [
     {
-      "name": "prompt-router",
-      "source": "./plugins/prompt-router",
+      "name": "turnout",
+      "source": "./plugins/turnout",
       "description": "Routes each prompt to this chat, a subagent or a new session, picks the model and effort, sets effort here by itself and has Claude ask before moving work elsewhere",
       "version": "1.0.0"
     }

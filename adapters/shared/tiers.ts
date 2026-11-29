@@ -1,8 +1,8 @@
 // Tier names the OpenCode options use: those agents run any provider's models, so the
 // options name a tier, not a Claude model. The router core keeps its own names (haiku…fable);
 // the old names still work in the options as aliases.
-import { knownModel } from '../../plugins/prompt-router/core/router.ts'
-import type { Model } from '../../plugins/prompt-router/core/router.ts'
+import { knownModel } from '../../plugins/turnout/core/router.ts'
+import type { Model } from '../../plugins/turnout/core/router.ts'
 
 export const TIERS = { light: 'haiku', standard: 'sonnet', strong: 'opus', top: 'fable' } as const satisfies Record<string, Model>
 

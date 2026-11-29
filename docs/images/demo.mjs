@@ -64,7 +64,7 @@ function frame(s) {
 function dialog({ why, options, at, pressed }) {
   const x = 96, w = W - 192, h = 92 + options.length * 40, y = H - 128 - h
   let o = card(x, y, w, h, 16)
-  o += tile(x + 20, y + 18, C.violet, 'route') + t(x + 68, y + 33, 'Prompt Router', { size: 12.5, fill: C.violet, w: 700 }) + t(x + 68, y + 52, 'Where should this go?', { size: 15.5, w: 700 })
+  o += tile(x + 20, y + 18, C.violet, 'route') + t(x + 68, y + 33, 'Turnout', { size: 12.5, fill: C.violet, w: 700 }) + t(x + 68, y + 52, 'Where should this go?', { size: 15.5, w: 700 })
   o += t(x + w - 20, y + 52, why, { size: 12.5, fill: T.mute, anchor: 'end' })
   options.forEach(([label, note], k) => {
     const oy = y + 76 + k * 40
@@ -88,7 +88,7 @@ const typing = (base, text, ms = 70, step = 3) => {
   return out
 }
 // The classifier's wait: the status line with growing dots.
-const waiting = (base, n = 4) => Array.from({ length: n }, (_, k) => [{ ...base, status: `prompt router${'.'.repeat((k % 3) + 1)}` }, 350])
+const waiting = (base, n = 4) => Array.from({ length: n }, (_, k) => [{ ...base, status: `turnout${'.'.repeat((k % 3) + 1)}` }, 350])
 
 const BILLING = [['you', 'Refunds are off by a cent on invoice totals'], ['ai', 'Fixed: refunds now round half-even like charges. 14 tests pass.']]
 

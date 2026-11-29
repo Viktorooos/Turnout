@@ -31,12 +31,12 @@ An **estimate** from list prices. The pane, `/router stats` and the stats page u
 | **Extra cost** | A stronger model the router picked, shown apart, never hidden |
 | **Balance per task** | A task's turns on the model they would have run on, minus what they cost, minus re-work |
 
-- Prices live only in [`core/prices.ts`](../plugins/prompt-router/core/prices.ts). Effort is not repriced: only the token count depends on it.
+- Prices live only in [`core/prices.ts`](../plugins/turnout/core/prices.ts). Effort is not repriced: only the token count depends on it.
 - `compareWith: first` counts only the router's own switches. `history` compares with the mix you ran before the router, read once from your transcripts in the background.
 - The log keeps the tokens, so a new `compareWith` reprices old data too.
 - The weekly limit is measured from the app's own rate limit, not guessed.
 
-The data stays on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, trimmed to 90 days and 5 MB. **No prompt text, replies or file names**, only a short hash to spot a repeated prompt. Turn it off with `"stats": "off"`.
+The data stays on your machine: `~/.claude/mods-logs/turnout-stats.jsonl`, trimmed to 90 days and 5 MB. **No prompt text, replies or file names**, only a short hash to spot a repeated prompt. Turn it off with `"stats": "off"`.
 
 <a id="balance"></a>
 <details>

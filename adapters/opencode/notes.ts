@@ -1,7 +1,7 @@
-import type { Level } from '../../plugins/prompt-router/types/index.d.ts'
-import { NAMES } from '../../plugins/prompt-router/core/router.ts'
-import type { Model } from '../../plugins/prompt-router/core/router.ts'
-import type { Names } from '../../plugins/prompt-router/core/flow.ts'
+import type { Level } from '../../plugins/turnout/types/index.d.ts'
+import { NAMES } from '../../plugins/turnout/core/router.ts'
+import type { Model } from '../../plugins/turnout/core/router.ts'
+import type { Names } from '../../plugins/turnout/core/flow.ts'
 import { TIER_OF } from '../shared/tiers.ts'
 
 // OpenCode's names for the shared notes (core/flow.ts): question (AskUserQuestion), task (Agent),

@@ -61,7 +61,7 @@
 <a id="opencode"></a>
 ### 🔵 OpenCode, aligned with Claude Code (experimental)
 
-Both platforms now share one flow, [`core/flow.ts`](../plugins/prompt-router/core/flow.ts). What changed in OpenCode:
+Both platforms now share one flow, [`core/flow.ts`](../plugins/turnout/core/flow.ts). What changed in OpenCode:
 
 | What | Now |
 | --- | --- |
@@ -73,7 +73,7 @@ Both platforms now share one flow, [`core/flow.ts`](../plugins/prompt-router/cor
 | **Taking a subagent offer** | Counts only for a subagent on the offered tier |
 | **Classifier** | Told it reads "an OpenCode chat" |
 
-OpenCode needs the V1 plugin API (`@opencode-ai/plugin` 1.19.x). The installer writes a shim to `~/.config/opencode/plugins/prompt-router.ts` that loads the plugin from your clone, so keep the clone where it is.
+OpenCode needs the V1 plugin API (`@opencode-ai/plugin` 1.19.x). The installer writes a shim to `~/.config/opencode/plugins/turnout.ts` that loads the plugin from your clone, so keep the clone where it is.
 
 <a id="orchestrators"></a>
 ### 🧵 Orchestrators
@@ -102,31 +102,31 @@ Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `rout
 
 | Run | Command |
 | --- | --- |
-| Claude Code unit tests | `cd plugins/prompt-router && claude plugin test . && node --test test/node/` |
-| Plugin manifest | `cd plugins/prompt-router && claude plugin validate .` |
+| Claude Code unit tests | `cd plugins/turnout && claude plugin test . && node --test test/node/` |
+| Plugin manifest | `cd plugins/turnout && claude plugin validate .` |
 | OpenCode and shared tests | `node --test adapters/*/test/` |
 | README pictures | `node images/generate.mjs` (SVG), `node images/demo.mjs` (GIFs; macOS Quick Look + ffmpeg) |
-| Live eval | ask Claude to run `mcp__prompt-router__test` with `file` = `plugins/prompt-router/test/cases.json`, `runs` = `3`, `out` = a TSV, then `python3 -I plugins/prompt-router/test/eval.py <out.tsv>` |
+| Live eval | ask Claude to run `mcp__turnout__test` with `file` = `plugins/turnout/test/cases.json`, `runs` = `3`, `out` = a TSV, then `python3 -I plugins/turnout/test/eval.py <out.tsv>` |
 
 Unit tests use canned classifier replies, no model calls.
 
 | File | What lives there |
 | --- | --- |
-| [`core/router.ts`](../plugins/prompt-router/core/router.ts) | Classifier prompt, parsing, routing rules, options |
-| [`core/flow.ts`](../plugins/prompt-router/core/flow.ts) | What happens after a decision, shared by both platforms |
-| [`core/prices.ts`](../plugins/prompt-router/core/prices.ts) | Model prices, the only place with them |
-| [`core/stats.ts`](../plugins/prompt-router/core/stats.ts) | Savings, balance, text table, page |
-| [`core/panel.ts`](../plugins/prompt-router/core/panel.ts) | The pane's numbers |
-| [`hooks/register.tsx`](../plugins/prompt-router/hooks/register.tsx) | Claude Code wiring: dialogs, `switch`, `/router`, the pane |
+| [`core/router.ts`](../plugins/turnout/core/router.ts) | Classifier prompt, parsing, routing rules, options |
+| [`core/flow.ts`](../plugins/turnout/core/flow.ts) | What happens after a decision, shared by both platforms |
+| [`core/prices.ts`](../plugins/turnout/core/prices.ts) | Model prices, the only place with them |
+| [`core/stats.ts`](../plugins/turnout/core/stats.ts) | Savings, balance, text table, page |
+| [`core/panel.ts`](../plugins/turnout/core/panel.ts) | The pane's numbers |
+| [`hooks/register.tsx`](../plugins/turnout/hooks/register.tsx) | Claude Code wiring: dialogs, `switch`, `/router`, the pane |
 | [`adapters/opencode/`](../adapters/opencode) | The OpenCode plugin and installer |
-| [`.claude-plugin/plugin.json`](../plugins/prompt-router/.claude-plugin/plugin.json) | Version and option definitions |
+| [`.claude-plugin/plugin.json`](../plugins/turnout/.claude-plugin/plugin.json) | Version and option definitions |
 
 ## More FAQ
 
 <details>
 <summary><b>It asks me even though I set <code>auto</code>.</b></summary>
 
-Open a new chat: options are read when a session starts. Run `/router` to see each value and its source. In Claude Code, use the full id `prompt-router@prompt-router` in `pluginConfigs`, and check that no second copy of the mod runs.
+Open a new chat: options are read when a session starts. Run `/router` to see each value and its source. In Claude Code, use the full id `turnout@turnout` in `pluginConfigs`, and check that no second copy of the mod runs.
 
 </details>
 
