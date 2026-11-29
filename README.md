@@ -12,7 +12,7 @@
 </div>
 
 **What it costs:** one Haiku call per prompt, about **$0.0005** and a median **3.2 s** wait (90th percentile 4.4 s). Plain replies like *yes*, *ok* or *option 2* skip the call.
-**What it saved:** **$271 (6.5 %)** in the author's month, **+$132** per task after re-work. One user, list prices, details [below](#measured-results).
+**What it saved:** **+$104** in the author's month after re-work (95 %: +$45 to +$165), $235 (5.9 %) before it. One user, list prices, details [below](#measured-results).
 
 <!-- TODO: record docs/images/demo.gif (about 20 s: type a prompt unrelated to the chat, the "Where should this go?" dialog appears, pick "New session") -->
 ![The "Where should this go?" dialog](docs/images/demo.gif)
@@ -23,8 +23,8 @@ Every reply in a long chat re-reads the whole context, so a side question there 
 
 - **Where:** stays here, goes to a subagent (short result back, context stays small) or to a new session (unrelated work, or the chat is full).
 - **Model:** Haiku, Sonnet, Opus, Fable for the rare hardest case. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
-- **Effort:** low to max, judged per prompt.
-- **You decide:** `ask` shows a question first, `auto` acts and says so in one line.
+- **Effort:** low to max, judged per prompt. A one-level change is made for you with a toast (`/router undo` puts it back); a bigger jump is asked first.
+- **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. Start a prompt with `!` to skip the router for it.
 
 ## Install
 
@@ -63,7 +63,7 @@ When a prompt does not belong in this chat, the agent asks before it starts:
 ╰───────────────────────────────────────────────────────────╯
 ```
 
-With `auto` it acts and says so: `Effort: Low (was Medium), small follow-up to the last fix`.
+A one-level effort change needs no question: `Effort: Low (was Medium), small follow-up to the last fix · /router undo`.
 
 ## Compared
 
@@ -89,8 +89,8 @@ The author's month, 31 Oct – 29 Nov 2026, Claude Code, `classifier: haiku`:
 | | |
 | --- | --- |
 | Prompts routed | **2,526** in **502** tasks |
-| Without → with router | $4,149 → $3,879: **$271 saved, 6.5 % less** |
-| Per task, after re-work | **+$132** (95 %: +$34 to +$217) |
+| After re-work | **+$104** (95 %: +$45 to +$165) |
+| Without → with router, before re-work | $3,954 → $3,718: $235 saved, 5.9 % less |
 | Tasks with no sign of failure | **92 %** |
 | Classifier, all calls | **$1.55** |
 
@@ -108,7 +108,7 @@ One user, one month, list-price estimates, no control group. Method, ranges and 
 
 **What if the classifier fails or times out?** The prompt runs unchanged in this chat, as if the router were off. The error goes to the mod's log.
 
-**What data is stored?** Only on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, decisions and token counts, trimmed to 90 days and 5 MB. No prompt text, replies or file names. `"stats": "off"` turns it off. The only thing sent anywhere is the classifier call to your own model provider.
+**What data is stored?** Only on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`, decisions and token counts, trimmed to 90 days and 5 MB (`"stats": "off"` turns it off), and `prompt-router.log` beside it, errors and each prompt's length and pick. No prompt text, replies or file names in either. The only thing sent anywhere is the classifier call to your own model provider.
 
 **It asks even though I set `auto`.** Options are read when a session starts: open a new chat. `/router` shows every value and where it came from.
 

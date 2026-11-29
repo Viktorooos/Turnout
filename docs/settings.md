@@ -10,7 +10,7 @@ Same keys on every platform, except where marked. The first value is the default
 | `rules` | text, empty | | Your own routing rules. They win over the built-in ones. |
 | `language` | `auto`, or a language name | | Language of the reason and the questions. `auto`: each prompt's language. |
 | `classifier` | `haiku`, `sonnet`, `opus` (OpenCode: `light`, `standard`, `strong`) | `haiku` | The model that makes the call on every prompt. Haiku measured: about $0.0005 and 3.2 s per prompt (see [Measured results](savings.md#measured-results)). |
-| `effortDetection` | `ask`, `auto`, `off` | `ask` | The effort for a prompt that stays here. |
+| `effortDetection` | `auto`, `ask`, `off` | `auto` | The effort for a prompt that stays here. `auto`: a one-level change is made with a toast (`/router undo` puts it back), a jump of two or more levels is asked. `ask`: every change is asked. |
 | `firstChatDetection` | `ask`, `auto`, `off` | `ask` | The model on a new chat's first prompt. |
 | `midChatModelDetection` | `ask`, `auto`, `off` | `ask` | A later prompt that fits another model. `ask`: Subagent or Stay here. `auto`: the agent picks and says which. |
 | `subagentSuggestions` | `ask`, `auto`, `off` | `ask` | A self-contained task. `auto`: the subagent starts right away. `off`: stays here. |
@@ -49,7 +49,7 @@ The `/plugin` Configure dialog lists a shorter set of values (`sessionSuggestion
 ```json
 {
   "classifier": "light",
-  "effortDetection": "ask",
+  "effortDetection": "auto",
   "newSessionAt": "50%",
   "models": { "light": "anthropic/claude-haiku-5-5", "standard": "anthropic/claude-sonnet-5-5", "strong": "anthropic/claude-opus-5-5", "top": "anthropic/claude-fable-5-1" },
   "variants": { "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" }

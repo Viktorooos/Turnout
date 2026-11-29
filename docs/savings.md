@@ -10,13 +10,13 @@ The author's own month with the router: 31 Oct – 29 Nov 2026, one person, Clau
 | --- | --- |
 | Prompts routed | **2,526** in **502** routed tasks |
 | Where they went | here 1,006 · new session 619 · subagent 507 · kept as is 394 |
-| Cost without router → with router | $4,149 → $3,879: **$271 saved, 6.5 % less** |
-| Per task, after re-work | **+$132** (95 %: +$34 to +$217), about $0.26 a task |
+| After re-work (the main number) | **+$104** (95 %: +$45 to +$165), about $0.21 a task |
+| Cost without router → with router, before re-work | $3,954 → $3,718: $235 saved, 5.9 % less |
 | Tasks with no sign of failure | **92 %** (95 %: 90–94 %) |
 | Classifier (Haiku, 2,449 calls) | **$1.55 in all**, about $0.0005 a prompt · median wait **3.2 s**, 90th percentile 4.4 s |
 
 - **Honest limits.** One user and one month. Dollars are an estimate from list prices, not a bill. There is no control group: the router compares each turn with the model it would have run on, not with prompts left unrouted, so the range above (a bootstrap over the 502 tasks) is about the spread of tasks, not proof of cause.
-- **Where the money comes from.** Cheaper picks +$176, stronger picks +$15, re-work −$57, classifier −$1.55. About 29 % of tasks carry the saving; most of the rest cost a little, mainly the classifier call.
+- **Where the money comes from.** Cheaper picks +$142, stronger picks +$17, re-work −$55, classifier −$1.54. Only turns the router set are priced (its subagents and sessions, turns after its switch); prices checked against the official list on 29 Nov 2026.
 - **Why Haiku classifies.** It costs nothing worth counting, so its price is the wait: about 3 s before each routed prompt starts. A stronger classifier would add cost and wait on every prompt; switch to `sonnet` in `classifier` if your prompts are often misrouted. Plain replies (yes, ok, `option 2`) skip the call.
 
 ## Savings
@@ -27,7 +27,7 @@ An **estimate** from list prices. The pane, `/router stats` and the stats page u
 | --- | --- |
 | **Without router** | Each turn's tokens priced on the compared model (`compareWith`) |
 | **With router** | What the tokens really cost, the classifier included |
-| **Saved** | The difference. In the pictures (measured, November): $4150.41 − $3877.95 − $1.53 classifier = **$270.93**, 6.5 % less |
+| **Saved** | The difference, the classifier included. November: **$234.71**, 5.9 % less |
 | **Extra cost** | A stronger model the router picked, shown apart, never hidden |
 | **Balance per task** | A task's turns on the model they would have run on, minus what they cost, minus re-work |
 

@@ -173,9 +173,9 @@ test('stats: the stats tool shows today, 7 days and total, with the net saving a
   assert.match(out, /Today/)
   assert.match(out, /7 days/)
   assert.match(out, /Total/)
-  // Haiku instead of Opus on 1M input in one request (Haiku long-prompt rate, 726f59f): $3.50 saved; Fable instead of Opus: $6.00 extra, shown apart.
+  // Haiku instead of Opus on 1M input in one request (Haiku long-prompt rate, 726f59f): $3.50 saved; Fable instead of Opus: $4.00 extra (Fable input $8/M, verified 2026-11-29), shown apart.
   assert.match(out, /Saved .*\$3\.50/)
-  assert.match(out, /Stronger model .*\$6\.00/)
+  assert.match(out, /Stronger model .*\$4\.00/)
   assert.match(out, /Classifier .*\$0\.0042/)
   assert.match(out, /Net saving .*\$3\.50/)
   assert.match(out, /Effort lowered .* 1 /)
