@@ -12,7 +12,7 @@ export default {
       "path": "/home/u/.claude/mods-logs/prompt-router.log",
       "text": [
         "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
-        "2026-11-10T12:00:00.000Z pick: what does this regex match | now claude-opus-5-5 medium 85000 tok | first true | {\"where\":\"here\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
+        "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         ""
       ]
     },
@@ -28,8 +28,8 @@ export default {
       "path": "/home/u/.claude/mods-logs/prompt-router.log",
       "text": [
         "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
-        "2026-11-10T12:00:00.000Z pick: what does this regex match | now claude-opus-5-5 medium 85000 tok | first true | {\"where\":\"here\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: run the whole test suite and tell me what fails | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"subagent\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
+        "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
         ""
       ]
     },
@@ -60,9 +60,9 @@ export default {
       "path": "/home/u/.claude/mods-logs/prompt-router.log",
       "text": [
         "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
-        "2026-11-10T12:00:00.000Z pick: what does this regex match | now claude-opus-5-5 medium 85000 tok | first true | {\"where\":\"here\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: run the whole test suite and tell me what fails | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"subagent\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: go on with the next file | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"keep\",\"model\":\"keep\",\"effort\":\"keep\",\"why\":\"fits the task\"}",
+        "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
         ""
       ]
     },
@@ -84,10 +84,10 @@ export default {
       "path": "/home/u/.claude/mods-logs/prompt-router.log",
       "text": [
         "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
-        "2026-11-10T12:00:00.000Z pick: what does this regex match | now claude-opus-5-5 medium 85000 tok | first true | {\"where\":\"here\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: run the whole test suite and tell me what fails | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"subagent\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: go on with the next file | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"keep\",\"model\":\"keep\",\"effort\":\"keep\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: now redesign the cache layer | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"here\",\"model\":\"opus\",\"effort\":\"high\",\"why\":\"fits the task\"}",
+        "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
+        "2026-11-10T12:00:00.000Z pick: 28 chars | now claude-opus-5-5 medium 85000 tok | first false | where here model opus effort high follows ?",
         ""
       ]
     },
@@ -111,11 +111,11 @@ export default {
       "path": "/home/u/.claude/mods-logs/prompt-router.log",
       "text": [
         "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
-        "2026-11-10T12:00:00.000Z pick: what does this regex match | now claude-opus-5-5 medium 85000 tok | first true | {\"where\":\"here\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: run the whole test suite and tell me what fails | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"subagent\",\"model\":\"haiku\",\"effort\":\"low\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: go on with the next file | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"keep\",\"model\":\"keep\",\"effort\":\"keep\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: now redesign the cache layer | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"here\",\"model\":\"opus\",\"effort\":\"high\",\"why\":\"fits the task\"}",
-        "2026-11-10T12:00:00.000Z pick: now build the shopping list feature | now claude-opus-5-5 medium 85000 tok | first false | {\"where\":\"session\",\"model\":\"sonnet\",\"effort\":\"medium\",\"why\":\"fits the task\"}",
+        "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
+        "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
+        "2026-11-10T12:00:00.000Z pick: 28 chars | now claude-opus-5-5 medium 85000 tok | first false | where here model opus effort high follows ?",
+        "2026-11-10T12:00:00.000Z pick: 35 chars | now claude-opus-5-5 medium 85000 tok | first false | where session model sonnet effort medium follows ?",
         ""
       ]
     },

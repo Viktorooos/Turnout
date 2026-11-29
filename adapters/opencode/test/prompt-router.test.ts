@@ -546,3 +546,11 @@ test('router_session with an unknown model starts on sonnet when the chat model 
   const r = await hooks.tool.router_session.execute({ model: 'huge', effort: 'high', prompt: 'build the settings screen' }, { sessionID: S })
   assert.match(r, /on anthropic\/claude-sonnet-5-5 at effort High/)
 })
+
+test('the log keeps no words of the prompt or the classifier reply', async () => {
+  const { hooks, dir } = await setup({ reply: PICK.here, history: ongoing(S) })
+  await send(hooks, S, 'rotate the stripe secret key in billing')
+  const log = readFileSync(join(dir, 'prompt-router.log'), 'utf8')
+  assert.match(log, /pick: 39 chars \|.*\| where here model/)
+  assert.doesNotMatch(log, /stripe|billing/)
+})

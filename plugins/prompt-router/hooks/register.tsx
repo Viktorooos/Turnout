@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
@@ -394,7 +394,7 @@ async function pick($: EngineInterface, text: string, now: Level | ''): Promise<
   if (!parsed && !/"where"\s*:\s*"keep"/.test(r.text)) await log($, 'parse', 'reply could not be parsed')
   const p = parsed && preferSession(allowed(parsed, cfg), { tokens, window }, cfg)
   const isFirst = !messages.some(m => m.role === 'assistant')
-  await log($, 'pick', `${clip(text, 60)} | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${clip(r.text, 200)}`)
+  await log($, 'pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${pickLine(r.text)}`)
   // The first prompt of a chat has nothing to leave: only its model and effort count.
   if (p && isFirst) return { ...p, where: 'here', first: { now: knownModel(model) } }
   const cur = knownModel(model)
@@ -450,7 +450,7 @@ function runAgentNote(p: Pick, other?: Model) {
 // sessionSuggestions auto: the chat is long, so the task goes to a new session with no question.
 function autoSessionNote(p: Pick) {
   const label = `${MODEL_NAMES[p.model]} · ${p.effort}`
-  return `Prompt Router: this chat is long${p.why ? `, because: ${p.why}` : ''}, so run this prompt in a new session (${label}) without asking. Then: ${sessionThen(p, true)}`
+  return `Prompt Router: this chat is long${p.why ? `, because: ${p.why}` : ''}, so run this prompt in a new session (${label}) without asking. Then: ${sessionThen(p, true, false)}`
 }
 
 // A prompt that stays here but fits another model: a subagent on that model, or here on the chat's
@@ -473,7 +473,10 @@ function otherAutoNote(p: Pick, from: Model, now: Level | '') {
 }
 
 // start_session is the desktop app's; in a terminal or VS Code the person opens the session.
-function sessionThen(p: Pick, inApp: boolean) {
+// asked: the user picked "New session"; without that (the auto mode) the session is only proposed as a
+// card, so start_session is never told the user asked for what they did not.
+function sessionThen(p: Pick, inApp: boolean, asked = true) {
+  if (inApp && !asked) return `new session = call start_session right away with initiation "own_initiative", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; it shows the user a card to start it; here, say in one line that the session is ready to start.`
   if (inApp) return `new session = call start_session right away with initiation "user_asked", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went.`
   return `new session = this client cannot start one, so give the user, in a bash code block, the command to run in a new terminal: claude --model ${MODELS[p.model]} --effort ${p.effort} "<the task from this message, with what it needs to know, in one line>", then stop here.`
 }
@@ -855,6 +858,13 @@ function nextCompare(part: 'model' | 'effort'): string {
   return (SWITCHES.compareWith as readonly string[]).includes(v) ? v : SWITCHES.compareWith.find(x => x.startsWith(`${model}-`)) ?? SWITCHES.compareWith[0]
 }
 
+// Whether path is inside one of dirs: absolute, with no "." or ".." step out of it.
+// shortcut: a symlink inside a dir is followed by the engine; fine for the dev-only test tool.
+function insideAny(path: unknown, dirs: string[]) {
+  if (typeof path !== 'string' || path.split(/[\\/]/).some(s => s === '..' || s === '.')) return false
+  return dirs.some(d => !!d && path.startsWith(`${d.replace(/[\\/]+$/, '')}/`))
+}
+
 // Where settings.json keeps the mod's options: the entry loadOptions reads them from.
 function optionsEntry(all: Record<string, unknown>) {
   return Object.keys(all).find(k => k.startsWith(`${NAME}@`)) ?? (NAME in all ? NAME : `${NAME}@${NAME}`)
@@ -875,13 +885,25 @@ async function saveOption($: EngineInterface, k: Option, value: string) {
       }
     } else {
       const path = `${configDir}/settings.json`
-      const text = String(await $.fs.read(path).catch(() => '{}')) || '{}'
-      const file = JSON.parse(text) as { pluginConfigs?: Record<string, { options?: Record<string, unknown> }> }
-      const all = (file.pluginConfigs ??= {})
-      const id = optionsEntry(all)
-      const entry = (all[id] ??= {})
-      entry.options = { ...entry.options, [k]: value }
-      await $.fs.write(path, `${JSON.stringify(file, null, 2)}\n`)
+      const read = async () => String(await $.fs.read(path).catch(() => '{}')) || '{}'
+      // shortcut: $.fs has no rename, so no truly atomic write; the file is read again right before
+      // the write and merged anew if another writer changed it. Upgrade when the engine offers one.
+      let text = await read()
+      for (let tries = 0; ; tries++) {
+        // A file that does not parse throws here and is never overwritten.
+        const file = JSON.parse(text) as { pluginConfigs?: Record<string, { options?: Record<string, unknown> }> }
+        const all = (file.pluginConfigs ??= {})
+        const entry = (all[optionsEntry(all)] ??= {})
+        entry.options = { ...entry.options, [k]: value }
+        const now = await read()
+        if (now !== text && tries < 3) {
+          text = now
+          continue
+        }
+        if (now !== text) throw new Error('settings.json keeps changing; not saved')
+        await $.fs.write(path, `${JSON.stringify(file, null, 2)}\n`)
+        break
+      }
     }
   } catch (err) {
     await log($, 'save option', `${k}: ${err}`)
@@ -1135,10 +1157,10 @@ export const register: Register = (on, options) => {
               required: ['prompt'],
             },
           },
-          file: { type: 'string', description: 'Absolute path to a JSON array of cases, instead of cases' },
-          template: { type: 'string', description: 'Absolute path to a classifier prompt template with {{slots}}, instead of the built-in one' },
+          file: { type: 'string', description: 'Absolute path to a JSON array of cases, instead of cases (inside the mod log folder or the plugin folder)' },
+          template: { type: 'string', description: 'Absolute path to a classifier prompt template with {{slots}}, instead of the built-in one (inside the mod log folder or the plugin folder)' },
           runs: { type: 'number', description: 'How many times to run the whole set (1-5)' },
-          out: { type: 'string', description: 'Absolute path to write every raw result line to (TSV)' },
+          out: { type: 'string', description: 'Absolute path inside the mod log folder (~/.claude/mods-logs) to write every raw result line to (TSV)' },
         },
       },
       isDeferred: true,
@@ -1363,6 +1385,13 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: TEST_TOOL }, async ($, e) => {
     const input = e as unknown as { cases?: Case[]; file?: string; template?: string; runs?: number; out?: string }
+    // The model chooses these paths: reads only from the log or plugin folder, writes only to the log folder.
+    const logs = `${configDir}/mods-logs`
+    const bad = [
+      ...[input.file, input.template].filter(p => p !== undefined && !insideAny(p, [logs, $.plugin.root])),
+      ...(input.out !== undefined && !insideAny(input.out, [logs]) ? [input.out] : []),
+    ]
+    if (!configDir || bad.length) return { result: `Not run: ${bad.join(', ') || 'no log folder yet'} is outside ${logs} (and, for reads, ${$.plugin.root}).` }
     const raw = input.file ? (JSON.parse(String(await $.fs.read(input.file))) as Case[]) : (input.cases ?? [])
     const cases = raw.slice(0, 200)
     const template = input.template ? String(await $.fs.read(input.template)) : undefined

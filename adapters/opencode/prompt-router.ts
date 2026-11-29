@@ -29,7 +29,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
 import type { Level } from '../../plugins/prompt-router/types/index.d.ts'
-import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
+import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, pickLine, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
 import type { Chat, Config, Model, Pick, Where } from '../../plugins/prompt-router/core/router.ts'
 import { acceptRecord, declinedAtEnd, decisionRecord, finalizePick, isRouterQuestion, route, spawnAccepts } from '../../plugins/prompt-router/core/flow.ts'
 import type { Ctx } from '../../plugins/prompt-router/core/flow.ts'
@@ -426,7 +426,7 @@ export function routerPlugin(tool: ToolFn) {
       const { reply, classifier } = await classify(text, c)
       const parsed = parsePick(reply, avail, routerModel(model))
       if (!parsed && !/"where"\s*:\s*"keep"/.test(reply)) await log('parse', 'reply could not be parsed')
-      await log('pick', `${clip(text, 60)} | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${c.isFirst} | ${clip(reply, 200)}`)
+      await log('pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${c.isFirst} | ${pickLine(reply)}`)
       // The chat's model by the router's name: a mapped id need not name its tier.
       const p = finalizePick(parsed, { cfg, tokens, window: c.window, isFirst: c.isFirst, model: routerModel(model) })
       return { p, classifier, follows: parseFollows(reply) }

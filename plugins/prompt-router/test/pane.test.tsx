@@ -17,7 +17,7 @@ const MOD_ROWS = ['effortDetection', 'firstChatDetection', 'midChatModelDetectio
   .map(k => ({ key: `prompt-router.${k}`, label: k, kind: 'choice', value: '', options: [], provider: { plugin: 'prompt-router', tier: 'user' }, isLocked: false }))
 
 // The engine beneath the plugin, as far as the pane needs it.
-function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens: number; window?: number }; log?: string; rows?: any[]; settings?: string; cost?: number } = {}): Seen {
+function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens: number; window?: number }; log?: string; rows?: any[]; settings?: string; settingsReads?: string[]; cost?: number } = {}): Seen {
   const seen: Seen = { writes: new Map(), sets: [], store: new Map(), opened: [], sent: [], redraws: 0, state: new Map(), statsReads: 0, blits: [], blitDeny: '' }
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('command.register', (_: unknown, e: any) => ({ value: { command: e.name } }))
@@ -66,6 +66,8 @@ function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens:
     const path = String(e.path)
     if (path.endsWith('prompt-router-stats.jsonl')) seen.statsReads++
     if (seen.writes.has(path)) return { value: seen.writes.get(path) }
+    // settingsReads: what each read of settings.json gives in turn (another writer between them).
+    if (path.endsWith('.claude/settings.json') && opts.settingsReads?.length) return { value: opts.settingsReads.length > 1 ? opts.settingsReads.shift() : opts.settingsReads[0] }
     return { value: path.endsWith('prompt-router-stats.jsonl') ? (opts.log ?? '') : path.endsWith('.claude/settings.json') ? (opts.settings ?? '') : '' }
   })
   on('fs.write', (_: unknown, e: any) => {
@@ -856,4 +858,28 @@ test('without weekly limit readings the saving stays in dollars, with nothing to
   expect(JSON.stringify(await ui2.findAll({ type: 'Svg' }))).toMatch(/You saved: \$\d+\.\d\d/)
   expect(plain.sets).toEqual([])
   await ui2.unmount()
+})
+
+test('settings.json changed by someone else between the read and the write keeps their change', async ($: any, on: any) => {
+  const ID = 'prompt-router@prompt-router'
+  const before = JSON.stringify({ model: 'opus', pluginConfigs: { [ID]: { options: {} } } })
+  const after = JSON.stringify({ model: 'sonnet', theme: 'dark', pluginConfigs: { [ID]: { options: {} } } })
+  const seen = engine(on, { rows: [], settingsReads: [before, before, after] })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.select({ key: 'pick-newSessionAt', value: '60%' })
+  const saved = JSON.parse([...seen.writes].find(([p]) => p.endsWith('.claude/settings.json'))?.[1] ?? '{}')
+  expect(saved.theme).toBe('dark')
+  expect(saved.model).toBe('sonnet')
+  expect(saved.pluginConfigs[ID].options.newSessionAt).toBe('60%')
+  await ui.unmount()
+})
+
+test('an unreadable settings.json is never overwritten', async ($: any, on: any) => {
+  const seen = engine(on, { rows: [], settings: '{ "model": "opus", broken' })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.select({ key: 'pick-newSessionAt', value: '60%' })
+  expect([...seen.writes].some(([p]) => p.endsWith('.claude/settings.json'))).toBe(false)
+  await ui.unmount()
 })

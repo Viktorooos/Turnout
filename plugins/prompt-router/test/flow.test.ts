@@ -1,7 +1,7 @@
 // core/flow.ts against the golden snapshots of Claude Code: the same cases as golden.test.tsx, run
 // through the engine-free flow, must give the very notes, toasts, config writes and stats records.
 import { expect, test } from 'claude-code/testing'
-import { CLAUDE_CODE_NAMES, acceptRecord, decisionRecord, declinedAtEnd, finalizePick, isRouterQuestion, route, spawnAccepts } from '../core/flow.ts'
+import { CLAUDE_CODE_NAMES, acceptRecord, autoSessionNote, sessionThen, decisionRecord, declinedAtEnd, finalizePick, isRouterQuestion, route, spawnAccepts } from '../core/flow.ts'
 import type { Ctx, Step } from '../core/flow.ts'
 import { ALL_MODELS, BASE_MODELS, compactWindow, knownModel, parsePick, promptKey, quickReply, toConfig } from '../core/router.ts'
 import log from './golden/log.ts'
@@ -109,4 +109,12 @@ test('flow: the declined record and the router question', () => {
   expect(isRouterQuestion(n, 'AskUserQuestion', { questions: [{ header: 'Other' }] })).toBe(false)
   expect(declinedAtEnd({ where: 'here', model: 'opus' }, true)).toBe(true)
   expect(acceptRecord({ ts: 2, platform: 'claude-code', chat: 'c', decision: 1, declined: true })).toEqual({ kind: 'accept', ts: 2, platform: 'claude-code', chat: 'c', decision: 1, outcome: 'declined' })
+})
+
+test('initiation: user_asked only after the user picked New session, own_initiative in the auto mode', () => {
+  const n = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
+  const p = { where: 'session', model: 'sonnet', effort: 'medium', work: 'new', why: 'x' } as const
+  expect(sessionThen(n, p, true)).toContain('initiation "user_asked"')
+  expect(sessionThen(n, p, true, false)).toContain('initiation "own_initiative"')
+  expect(autoSessionNote(n, p)).not.toContain('user_asked')
 })

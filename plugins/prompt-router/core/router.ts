@@ -163,9 +163,21 @@ export function asModel(v: unknown, models: readonly Model[] = ALL_MODELS, curre
 
 // What the person typed: the app puts its own blocks (<system-reminder>…) before it, at times
 // tens of thousands of characters, which would push the prompt out of what the classifier reads.
+// The router's own note on an earlier prompt ("\n\n[Prompt Router: …]" or "[ACTION FIRST …]") goes too,
+// so the classifier does not read it as the person's words.
 export function typed(text: string) {
-  return text.replace(/<system-reminder>[\s\S]*?(?:<\/system-reminder>|$)/g, '').trim()
+  return text
+    .replace(/<system-reminder>[\s\S]*?(?:<\/system-reminder>|$)/g, '')
+    .replace(/\n\n\[(?:Prompt Router|ACTION FIRST)[\s\S]*\]\s*$/, '')
+    .trim()
 }
+
+// Chat text put between <first>/<recent>/<reply>/<prompt> tags: it cannot open or close one.
+const fenced = (s: string) => s.replace(/<(\/?)(first|recent|reply|prompt)>/gi, '‹$1$2›')
+
+// The classifier's own words that go back to the agent: no brackets, braces, tags or line breaks,
+// so a reply steered by injected text cannot close the router's note or add an instruction block.
+const plain = (s: string) => s.replace(/[[\]{}<>`]/g, '').replace(/\s+/g, ' ').trim()
 
 export function clip(s: string, n: number) {
   const t = s.replace(/\s+/g, ' ').trim()
@@ -265,10 +277,10 @@ export function pickPrompt(text: string, c: Chat, template = TEMPLATE, host = HO
     model: c.model || 'unknown',
     effort: c.now || 'unknown',
     tokens: c.tokens ? `${Math.round(c.tokens / 1000)}k tokens` : 'unknown',
-    first: clip(c.first, 400) || '(none)',
-    recent: c.recent.map(t => `- ${clip(t, 200)}`).join('\n') || '(none)',
-    reply: clip(c.reply, 600) || '(none)',
-    prompt: text.slice(0, 4000),
+    first: fenced(clip(c.first, 400)) || '(none)',
+    recent: c.recent.map(t => `- ${fenced(clip(t, 200))}`).join('\n') || '(none)',
+    reply: fenced(clip(c.reply, 600)) || '(none)',
+    prompt: fenced(text.slice(0, 4000)),
     lang,
     // Asked only when preferSession may use it, so a short chat's prompt stays as it was.
     note: share ? `, "note": "the words chat at ${share}% of context, in ${lang}"` : '',
@@ -282,6 +294,9 @@ export function field(text: string, name: string) {
   return new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`).exec(text)?.[1] ?? ''
 }
 
+// The classifier's answer for the log: its choices only, never the prompt's or the reply's words.
+export const pickLine = (text: string) => ['where', 'model', 'effort', 'follows'].map(k => `${k} ${field(text, k) || '?'}`).join(' ')
+
 // How the prompt relates to the last answer; read from any reply, also a keep one.
 export function parseFollows(text: string): Follows | undefined {
   const f = field(text, 'follows')
@@ -293,9 +308,9 @@ export function parsePick(text: string, models: readonly Model[] = ALL_MODELS, c
   const where = w === 'here' || w === 'subagent' || w === 'session' ? w : null
   const effort = asLevel(field(text, 'effort'))
   if (!where || !effort) return null
-  const why = clip(field(text, 'why').replace(/\s*[—–]\s*/g, ', '), 90)
+  const why = clip(plain(field(text, 'why').replace(/\s*[—–]\s*/g, ', ')), 90)
   const work = field(text, 'work') === 'new' ? 'new' : 'continue'
-  const note = clip(field(text, 'note'), 40)
+  const note = clip(plain(field(text, 'note')), 40)
   const follows = parseFollows(text)
   return { where, model: asModel(field(text, 'model'), models, current), effort, work, why, ...(note ? { note } : {}), ...(follows ? { follows } : {}) }
 }
