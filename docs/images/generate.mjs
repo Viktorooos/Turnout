@@ -1,4 +1,4 @@
-// Generates the README's illustrations as SVG, with sample data (not real usage), each in a light and
+// Generates the README's illustrations as SVG, with the author's measured November 2026 numbers where they show savings, sample data elsewhere, each in a light and
 // a dark variant (<name>-light.svg, <name>-dark.svg) for <picture> + prefers-color-scheme.
 // Colours, icons and labels are read from the pane's own code (core/panel.ts); nothing there changes.
 // Run: node docs/images/generate.mjs   (Node 23.6+, it imports the .ts directly; writes next to this script)
@@ -82,16 +82,20 @@ function smooth(pts) {
   return d
 }
 
-// Sample data: saved per day, 1–14 November 2026 (1 Nov is a Sunday).
-const DAYS = [3.9, 14.62, 9.35, 21.48, 12.51, 1.58, -0.26, 6.2, 11.4, 8.75, 2.1, 16.3, 9.8, 4.12]
-const SAVED = DAYS.reduce((a, b) => a + b, 0)
-const WITHOUT = SAVED / 0.22
-const WITH = WITHOUT - SAVED
-const HOVER = 3 // Wed 4 Nov
+// The author's measured balance per day, 1–29 November 2026 (1 Nov is a Sunday), from byDay() in
+// core/stats.ts on their own log (compareWith: first). The month's totals are the pane's own numbers.
+const DAYS = [-0.13, -0.51, -11.66, -0.01, -0.03, 0.48, -0.02, 5.09, 3.93, 1.73, 11.86, 8.26, 15.52, 5.71, 92, 3.65, 0, 2.65, 5.52, 2.87, 6.41, -0.01, 21.27, 11.27, 7.04, 59.32, 4.91, 12.75, 1.07]
+const WITHOUT = 4150.41
+const WITH = 3877.95
+const SAVED = 270.93 // the pane's balance: without − with − the classifier ($1.53)
+const LESS = `${(SAVED / WITHOUT * 100).toFixed(1)} % less`
+const HOVER = 14 // Sun 15 Nov
+const DIP = 2 // 3 Nov, the month's lowest day
 
 // The month chart: area and line above zero in green, below it in red.
-function monthChart(K, x, w, zero, scale, id, labels = true) {
+function monthChart(K, x, w, zero, height, id, labels = true) {
   const { T, C, t } = K
+  const scale = height / Math.max(...DAYS)
   const pts = DAYS.map((v, k) => [x + 6 + (k * (w - 12)) / (DAYS.length - 1), zero - v * scale])
   const line = smooth(pts)
   let o = `<defs><clipPath id="${id}a"><rect x="0" y="0" width="2000" height="${zero}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${zero}" width="2000" height="200"/></clipPath></defs>`
@@ -103,10 +107,11 @@ function monthChart(K, x, w, zero, scale, id, labels = true) {
     const h = pts[HOVER]
     o += `<line x1="${n(h[0])}" x2="${n(h[0])}" y1="${n(h[1])}" y2="${zero}" stroke="${C.green}" stroke-opacity=".45" stroke-dasharray="3 4"/>`
     o += `<circle cx="${n(h[0])}" cy="${n(h[1])}" r="9" fill="${C.green}" fill-opacity=".2"/><circle cx="${n(h[0])}" cy="${n(h[1])}" r="4.2" fill="${C.green}"/>`
-    o += `<circle cx="${n(pts[6][0])}" cy="${n(pts[6][1])}" r="3.6" fill="${C.red}"/>`
+    o += `<circle cx="${n(pts[DIP][0])}" cy="${n(pts[DIP][1])}" r="3.6" fill="${C.red}"/>`
   }
-  const lab = [[0, '1 Nov', 'start'], [6, '7 Nov', 'middle'], [13, '14 Nov', 'end']]
-  for (const [k, s, a] of lab) o += t(k === 0 ? x : k === 13 ? x + w : pts[k][0], zero + 24, s, { size: 11, fill: T.dim, anchor: a })
+  const last = DAYS.length - 1
+  const lab = [[0, '1 Nov', 'start'], [HOVER, '15 Nov', 'middle'], [last, `${last + 1} Nov`, 'end']]
+  for (const [k, s, a] of lab) o += t(k === 0 ? x : k === last ? x + w : pts[k][0], zero + 24, s, { size: 11, fill: T.dim, anchor: a })
   return o
 }
 
@@ -134,11 +139,11 @@ function hero(K) {
   const x = 770, y = 46, w = 370
   o += card(x, y, w, 348)
   o += tile(x + 22, y + 22, C.green, 'coin') + t(x + 70, y + 45, 'You saved', { w: 600, size: 15 }) + t(x + w - 22, y + 45, PERIOD_LABELS.month, { anchor: 'end', size: 12, fill: T.mute })
-  o += t(x + 22, y + 120, usd(SAVED), { size: 50, w: 800, fill: C.green, ls: '-.02em' }) + t(x + w - 22, y + 106, '22 % less', { size: 14, fill: C.green, anchor: 'end', w: 600 })
+  o += t(x + 22, y + 120, usd(SAVED), { size: 50, w: 800, fill: C.green, ls: '-.02em' }) + t(x + w - 22, y + 106, LESS, { size: 14, fill: C.green, anchor: 'end', w: 600 })
   o += bar(x + 22, y + 138, w - 44, 0.78)
   o += t(x + 22, y + 178, 'Without router', { size: 12, fill: T.mute }) + t(x + 22, y + 197, usd(WITHOUT), { w: 600, size: 15 })
   o += t(x + 190, y + 178, 'With router', { size: 12, fill: T.mute }) + t(x + 190, y + 197, usd(WITH), { w: 600, size: 15, fill: C.green })
-  o += monthChart(K, x + 22, w - 44, y + 300, 3.3, 'hc', false)
+  o += monthChart(K, x + 22, w - 44, y + 300, 71, 'hc', false)
   return K.svg(W, H, o, [0, 0])
 }
 
@@ -206,13 +211,13 @@ function savedCache(K) {
     const c = chip(x, 96, label, k === 'month')
     o += c.svg; x += c.w + 6
   }
-  o += t(28, 186, usd(SAVED), { size: 46, w: 700, fill: C.green, ls: '-.02em' }) + t(W - 28, 176, '22 % less', { anchor: 'end', size: 13, fill: C.green, w: 500 })
+  o += t(28, 186, usd(SAVED), { size: 46, w: 700, fill: C.green, ls: '-.02em' }) + t(W - 28, 176, LESS, { anchor: 'end', size: 13, fill: C.green, w: 500 })
   o += bar(28, 202, W - 56, 0.78)
   o += t(28, 244, 'Without router', { fill: T.mute, size: 12 }) + t(28, 262, usd(WITHOUT), { w: 600, size: 14 })
   o += t(250, 244, 'With router', { fill: T.mute, size: 12 }) + t(250, 262, usd(WITH), { w: 600, size: 14, fill: C.green })
   o += t(28, 298, 'Saved per day, this month', { size: 11.5, fill: T.mute })
-  o += monthChart(K, 28, W - 56, 392, 3.6, 'sc')
-  o += t(W / 2, 444, `Wed 4 Nov  ·  ${usd(DAYS[HOVER])} saved  ·  point at a day for its numbers`, { size: 11, fill: T.mute, anchor: 'middle' })
+  o += monthChart(K, 28, W - 56, 392, 77, 'sc')
+  o += t(W / 2, 444, `Sun 15 Nov  ·  ${usd(DAYS[HOVER])} saved  ·  point at a day for its numbers`, { size: 11, fill: T.mute, anchor: 'middle' })
   // Cache
   const y = 476
   o += card(8, y, W - 16, 224)
@@ -244,9 +249,9 @@ function thisChat(K) {
   o += tile(28, 258, C.violet, 'spark') + t(78, 272, 'What you got', { w: 600, size: 14 }) + t(78, 290, 'From the log, same period as above', { size: 11.5, fill: T.mute })
   const mini = (x, y, w, h, a, b, c, d) =>
     soft(x, y, w, h) + t(x + 14, y + 24, a, { size: 11.5, fill: T.mute }) + t(x + 14, y + 46, b, { w: 700, size: 16 }) + t(x + 14, y + 66, c, { size: 10.5, fill: T.mute }) + (d ? t(x + 14, y + 80, d, { size: 10.5, fill: T.mute }) : '')
-  o += mini(24, 308, 208, 92, 'Kept out of your chat', '5.8 M tokens', 'read by subagents instead,', '≈ 6 full contexts')
-  o += mini(244, 308, 212, 92, 'Cheaper picks saved', '$58.40', '≈ 4.1 % of your weekly limit;', 'stronger picks used $2.12')
-  o += mini(24, 410, W - 48, 70, 'Weekly limit, all in', '≈ 4.4 % less', `+${usd(SAVED)}; 1 % of your limit ≈ $14.36, measured`)
+  o += mini(24, 308, 208, 92, 'Kept out of your chat', '172.7 M tokens', 'read by subagents instead,', '≈ 863 full contexts')
+  o += mini(244, 308, 212, 92, 'Cheaper picks saved', '$291.83', '≈ 25 % of your weekly limit;', 'stronger picks used $19.37')
+  o += mini(24, 410, W - 48, 70, 'Weekly limit, all in', '≈ 24 % less', `+${usd(SAVED)}; 1 % of your limit ≈ $11.50, measured`)
   return K.svg(W, 500, o)
 }
 

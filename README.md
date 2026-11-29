@@ -1,6 +1,6 @@
 <div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Prompt Router: the right place, model and effort for every prompt. You saved $121.85 this month, 22 % less." width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg"><img src="docs/images/hero-light.svg" alt="Claude Prompt Router: the right place, model and effort for every prompt. Measured: $270.93 saved this month, 6.5 % less." width="100%"></picture>
 
 <h1>🧭 Claude Prompt Router</h1>
 
@@ -18,7 +18,9 @@
 [How it works](#how-it-works) •
 [The pane](#the-pane) •
 [Settings](#settings) •
+[Measured results](#measured-results) •
 [Savings](#savings) •
+[Compared](#compared) •
 [Platforms](#platforms) •
 [Commands](#commands) •
 [Development](#development) •
@@ -130,11 +132,11 @@ Words like *important* or *carefully* never raise it beyond **high** on their ow
 <a id="the-pane"></a>
 ## 🪟 The pane
 
-`/router panel` opens it beside the chat (or set `openPane: on`). In a terminal you get a text version. It updates after every reply. Claude Code only. The pictures use sample data from [`docs/images/generate.mjs`](docs/images/generate.mjs).
+`/router panel` opens it beside the chat (or set `openPane: on`). In a terminal you get a text version. It updates after every reply. Claude Code only. The savings in the pictures are the author's measured November 2026 (see [Measured results](#measured-results)), the rest is sample data from [`docs/images/generate.mjs`](docs/images/generate.mjs).
 
 <table>
 <tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-saved-cache-dark.svg"><img src="docs/images/pane-saved-cache-light.svg" alt="You saved $121.85 this month, 22 % less, with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-saved-cache-dark.svg"><img src="docs/images/pane-saved-cache-light.svg" alt="You saved $270.93 this month, 6.5 % less (the author's measured November), with a per-day line, and the Continue here cache countdown" width="100%"></picture></td>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/pane-this-chat-dark.svg"><img src="docs/images/pane-this-chat-light.svg" alt="This chat: model, effort and context fill; What you got: tokens kept out, cheaper picks, weekly limit" width="100%"></picture></td>
 </tr>
 <tr>
@@ -164,7 +166,7 @@ Same keys on every platform, except where marked. The first value is the default
 | `project` | text, empty | set it | What your chats are about. Empty: a software project. |
 | `rules` | text, empty | | Your own routing rules. They win over the built-in ones. |
 | `language` | `auto`, or a language name | | Language of the reason and the questions. `auto`: each prompt's language. |
-| `classifier` | `sonnet`, `haiku`, `opus` (OpenCode: `standard`, `light`, `strong`) | `haiku` | The model that makes the call on every prompt. |
+| `classifier` | `sonnet`, `haiku`, `opus` (OpenCode: `standard`, `light`, `strong`) | `haiku` | The model that makes the call on every prompt. Haiku measured: about $0.0005 and 3.2 s per prompt (see [Measured results](#measured-results)). |
 | `effortDetection` | `ask`, `auto`, `off` | `ask` | The effort for a prompt that stays here. |
 | `firstChatDetection` | `ask`, `auto`, `off` | `ask` | The model on a new chat's first prompt. |
 | `midChatModelDetection` | `ask`, `auto`, `off` | `ask` | A later prompt that fits another model. `ask`: Subagent or Stay here. `auto`: the agent picks and says which. |
@@ -244,6 +246,24 @@ Name the tier either way: `haiku`/`sonnet`/`opus`/`fable` or `light`/`standard`/
 
 </details>
 
+<a id="measured-results"></a>
+## 📊 Measured results
+
+The author's own month with the router: 31 Oct – 29 Nov 2026, one person, Claude Code, `classifier: haiku`, `compareWith: first`. The numbers are what `/router stats` shows for that log.
+
+| | |
+| --- | --- |
+| Prompts routed | **2,526** in **502** routed tasks |
+| Where they went | here 1,006 · new session 619 · subagent 507 · kept as is 394 |
+| Cost without router → with router | $4,149 → $3,879: **$271 saved, 6.5 % less** |
+| Per task, after re-work | **+$132** (95 %: +$34 to +$217), about $0.26 a task |
+| Tasks with no sign of failure | **92 %** (95 %: 90–94 %) |
+| Classifier (Haiku, 2,449 calls) | **$1.55 in all**, about $0.0005 a prompt · median wait **3.2 s**, 90th percentile 4.4 s |
+
+- **Honest limits.** One user and one month. Dollars are an estimate from list prices, not a bill. There is no control group: the router compares each turn with the model it would have run on, not with prompts left unrouted, so the range above (a bootstrap over the 502 tasks) is about the spread of tasks, not proof of cause.
+- **Where the money comes from.** Cheaper picks +$176, stronger picks +$15, re-work −$57, classifier −$1.55. About 29 % of tasks carry the saving; most of the rest cost a little, mainly the classifier call.
+- **Why Haiku classifies.** It costs nothing worth counting, so its price is the wait: about 3 s before each routed prompt starts. A stronger classifier would add cost and wait on every prompt; switch to `sonnet` in `classifier` if your prompts are often misrouted. Plain replies (yes, ok, `option 2`) skip the call.
+
 <a id="savings"></a>
 ## 💰 Savings
 
@@ -253,7 +273,7 @@ An **estimate** from list prices. The pane, `/router stats` and the stats page u
 | --- | --- |
 | **Without router** | Each turn's tokens priced on the compared model (`compareWith`) |
 | **With router** | What the tokens really cost, the classifier included |
-| **Saved** | The difference. In the pictures: $553.86 − $432.01 = **$121.85**, 22 % less |
+| **Saved** | The difference. In the pictures (measured, November): $4150.41 − $3877.95 − $1.53 classifier = **$270.93**, 6.5 % less |
 | **Extra cost** | A stronger model the router picked, shown apart, never hidden |
 | **Balance per task** | A task's turns on the model they would have run on, minus what they cost, minus re-work |
 
@@ -274,6 +294,17 @@ The data stays on your machine: `~/.claude/mods-logs/prompt-router-stats.jsonl`,
 - **Decisions right** = the share of routed tasks without a failure, with a 95 % Wilson range.
 
 </details>
+
+<a id="compared"></a>
+## 🆚 Compared with other tools
+
+| Kind | Examples | What they do | What this adds |
+| --- | --- | --- | --- |
+| Proxy routers | claude-code-router, LiteLLM complexity router, NadirClaw | Sit between the CLI and the API and send each request to a model or provider | No proxy or API keys: it runs inside Claude Code and also decides **where** a prompt runs |
+| Per-prompt plugins | claude-router, better-model, smart-model-router, claude-model-router, Model Advisor | Pick a model (some also effort) per prompt | Chat, subagent or new session; sends a prompt that fits another model to a subagent instead of switching the chat's model, so the prompt cache stays warm |
+| Usage trackers | ccusage, Claude-Code-Usage-Monitor | Show what you spent | Show what routing saved per task, with re-work counted against it |
+
+Claude Code itself does not pick effort per prompt (see [model config](https://code.claude.com/docs/en/model-config)).
 
 <a id="platforms"></a>
 ## 🖥️ Platforms
