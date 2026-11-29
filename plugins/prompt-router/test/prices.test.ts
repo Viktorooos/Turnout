@@ -57,3 +57,28 @@ test('Haiku prompts over 100K tokens use the long rate card, per request', () =>
   close(cost(long, 'haiku', 2), (10_000 * PRICES.haiku.input + 90_001 * PRICES.haiku.cacheRead) / 1e6)
   close(cost({ input: 1_000_000 }, 'sonnet'), PRICES.sonnet.input)
 })
+
+// The official list prices (platform.claude.com/docs/en/about-claude/pricing, checked 2026-11-29),
+// USD per 1M tokens. A change in core/prices.ts must come with a new check of that page.
+test('the prices match the official price list', () => {
+  expect(PRICES).toEqual({
+    haiku: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+    sonnet: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    opus: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+    fable: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+  })
+  expect(HAIKU_LONG).toEqual({ input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 })
+})
+
+test('price ratios: output 5 × input, 5-minute cache write 1.25 ×, cache read per model', () => {
+  const read = { haiku: 0.1, sonnet: 0.05, opus: 0.05, fable: 0.025 } as const
+  for (const p of [...Object.values(PRICES), HAIKU_LONG]) {
+    close(p.output, 5 * p.input)
+    close(p.cacheWrite, 1.25 * p.input)
+  }
+  for (const m of Object.keys(read) as (keyof typeof read)[]) close(PRICES[m].cacheRead, read[m] * PRICES[m].input)
+  close(HAIKU_LONG.cacheRead, 0.1 * HAIKU_LONG.input)
+  // Each step up costs more on every kind of token, cache reads aside (Opus and Fable read at the same price).
+  const order = ['haiku', 'sonnet', 'opus', 'fable'] as const
+  for (let i = 1; i < order.length; i++) for (const k of ['input', 'output', 'cacheWrite'] as const) expect(PRICES[order[i]!][k] > PRICES[order[i - 1]!][k]).toBe(true)
+})

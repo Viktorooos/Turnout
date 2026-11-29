@@ -92,7 +92,7 @@ Co **nepřebírat**: proxy architekturu (musistudio, workweave) – je to jiný 
   - Hotovo: výchozí `effortDetection: auto` (`SWITCHES`, plugin.json, OpenCode `install.ts`). V auto se změna o 1 úroveň nastaví s toastem „… · /router undo“, skok ≥ 2 (`bigJump`, neznámý effort = medium) se ptá stejným dialogem jako `ask` – v `R` i `flow.ts`. `/router undo` vrátí effort před poslední tichou změnou (jen Claude Code; v OpenCode toast bez undo, `Names.undo` chybí). Prefix `!` (`bypassed`, ne `!!` – rezervováno pro „redo o úroveň výš“ 2.4): bez klasifikátoru, bez záznamu, `!` se z textu odstraní; `R` i `OC`. `firstChatDetection`, subagent a session se ptají dál (ask).
   - Testy: testy a golden scénáře, které testovaly režim `ask` přes výchozí hodnotu, mají `effortDetection: 'ask'` výslovně; golden `auto*-here-max` přepsány (medium → max se teď ptá); statistické testy s high → low změněny na medium → low (účel: účtování effortu routeru). 468 + 98 prošlo.
   - Neověřeno: ruční průchod deseti prompty (potřebuje živou session). Pozor: v Claude Code CLI `!` na začátku přepíná do bash režimu, takže prefix tam nejspíš k modu nedojde – ověřit v terminálu i v desktop app, případně zvolit jiný znak.
-- [ ] **K9** Statistiky: hero = čistá úspora po re-work s intervalem, oceňovat jen routované epizody a routované subagenty (`ST:214`, `ST:593`), jedna definice přesnosti (`ST:487` vs `ST:596`), ověřené ceny + test poměrů (`prices.ts`). Ověření: `stats.test.ts`, přepočítat měsíc a čísla do README.
+- [x] **K9** Statistiky: hero = čistá úspora po re-work s intervalem, oceňovat jen routované epizody a routované subagenty (`ST:214`, `ST:593`), jedna definice přesnosti (`ST:487` vs `ST:596`), ověřené ceny + test poměrů (`prices.ts`). Ověření: `stats.test.ts`, přepočítat měsíc a čísla do README.
 - [ ] **K10** Sjednotit flow: `R` volá `core/flow.ts`, smazat `R:379-505`. Ověření: `flow.test.ts` + golden testy beze změny výstupu.
 - [ ] **K11** Prořezat nastavení na ~6 a vyhodit legacy klíče (3.2). Ověření: testy `describeOptions`, migrace starých klíčů na nové aspoň s jednou hláškou.
 - [ ] **K12** Repo hygiena: `package.json` (`engines`, `test`), typy pro tsconfig, GitHub Action, CHANGELOG, `docs/plans/` mimo veřejné repo. Ověření: čistý klon → `npm test` projde.
@@ -112,3 +112,32 @@ Pořadí: K1–K5 a K7 nejdřív (rychlost a soukromí), pak K8, K9, K12, K13 a 
 - Jestli běžné `claude` CLI mod načte (1.1).
 - Oficiální ceník (1.19) a tvrzení konkurence.
 - Nálezy v `R` za řádkem 1519 (panel) a ve skriptech jsou jen z rychlého čtení.
+
+## Poznámka ke K9 (2026-11-29, větev claude/honest-stats-456d69)
+
+Hotovo v `core/stats.ts`, `core/prices.ts` a testech; `register.tsx` se nesahalo.
+
+- **Ceny** podle platform.claude.com/docs/en/about-claude/pricing (ověřeno 2026-11-29): Sonnet cacheRead 0,20 → 0,10; Fable 10/12,5/0,25/50 → 8/10/0,20/40. Haiku a Opus beze změny. `prices.test.ts` hlídá celý ceník i poměry (výstup 5×, cache write 1,25×, cache read Haiku 0,1×, Sonnet a Opus 0,05×, Fable 0,025×).
+- **Oceňují se jen tahy, které nastavil router** (`routedTurn`): subagent nebo session od routeru, tah po přepnutí modelu, hlavní tah na jiném modelu než první model chatu bez ručního přepnutí. Ostatní tahy (ruční Haiku, nedotčený Haiku chat při compareWith Opus, subagent spuštěný člověkem) stojí na obou stranách stejně. „Kept out of your chat“ (`offloadTokens`) počítá jen routované subagenty.
+- **Jedna přesnost**: per úkol (`balance().accuracy`, `failureOf`). Per-decision varianta (`Summary.routed/rework/accuracyPct`, `reworkedSet`) smazaná, její testy převedené na `balance()`.
+- **Hlavní číslo**: `balance().usd` (čistá úspora po re-work) s `interval` = percentilový bootstrap přes úkoly (každá epizoda s rozhodnutím = jedna položka, klasifikátor v ní), 5 000 vzorků, pevný seed. `heroText(b)` / `intervalText(b)` v `stats.ts`; `/router stats` a HTML stránka jím začínají. Řádek „Balance“ v tabulce je teď „Gross balance (before re-work)“.
+
+**Zbývá v `register.tsx` (jiná session):** hero panelu (`register.tsx:1525–1541`, „You saved“) bere `s.balanceUsd` (hrubá bilance ze Summary). Má brát `savings.balance[panePeriod].usd` a pod něj `intervalText(...)`, případně celý `heroText`. Graf po dnech může zůstat hrubý, jen s popiskem „gross“.
+
+**Golden snímky** (`test/golden/stats.ts`) neodpovídají novému textu (hero řádek, nový popisek řádku, interval, nové ceny); přegenerování (`GOLDEN_WRITE=1 node test/golden/write.mjs`) čeká na schválení uživatele. Ostatních 457 testů prochází.
+
+### Nová čísla za listopad 2026 (skutečný log, bez doplnění z transkriptů)
+
+| | před K9 | po K9 |
+|---|---|---|
+| **Čistá úspora po re-work (hero)** | +$132,44 | **+$103,67 (95 %: +$45,11 až +$165,46)** |
+| bez re-work (horní mez) | +$196,94 | +$167,53 |
+| levnější volby / vyšší volby / re-work / klasifikátor | +175,78 / +15,30 / −57,09 / −1,54 | +142,38 / +17,35 / −54,51 / −1,54 |
+| routované úkoly | 502 | 502 |
+| přesnost (Wilson 95 %) | 92,4 % (89,7–94,4) | 92,4 % (89,7–94,4) |
+| hrubá bilance (Summary, první model chatu) | $271,03 (6,5 %) | $234,71 (5,9 %) |
+| cena bez routeru / s routerem | $4 157 / $3 885 | $3 954 / $3 718 |
+| klasifikátor | $1,54 | $1,54 |
+| práce mimo chat (subagenti, nové tokeny) | 173,3 M | 13,7 M (jen routovaní) |
+
+Pokles hero o ~$29 je hlavně ceník (levnější Sonnet cache read zmenšil úsporu Opus → Sonnet). Interval je užší než u dřívějšího skriptu (+$34 až +$217); tamten skript není v repu, takže rozdíl metody (seed, které úkoly se losují) nejde dohledat. Klasifikátor za listopad je $1,54 (README má $1,55 i $1,53).

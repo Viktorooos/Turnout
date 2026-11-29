@@ -1211,7 +1211,7 @@ test('/router stats shows the table from the log', async ($: any, on: any) => {
   await start($)
   const r = await $.command.run({ command: 'router', args: 'stats' })
   expect(r.text).toMatch(/Today\s+7 days\s+Total/)
-  expect(r.text).toMatch(/Balance\s+\$19\.50 \(98 %\)/)
+  expect(r.text).toMatch(/Gross balance \(before re-work\)\s+\$19\.50 \(98 %\)/)
   expect(r.text).toMatch(/Effort lower \/ higher\s+1 \/ 0/)
   const page = seen.writes.map(w => JSON.parse(w)).find(w => w.path.endsWith('prompt-router-stats.html'))
   expect(page.text).toMatch(/<svg/)
@@ -1417,13 +1417,13 @@ test('/router stats compares with compareWith: a Haiku chat escalated to Opus is
   const now = Date.now()
   const log = [
     { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-opus-5-5', baseline: 'claude-haiku-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
-    { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-haiku-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
+    { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
   ].map(r => JSON.stringify(r)).join('\n')
   engine(on, PICK.same, { now, files: { '*/prompt-router-stats.jsonl': `${log}\n` } })
   await start($)
   const r = await $.command.run({ command: 'router', args: 'stats' })
   expect(r.text).toMatch(/Cost on Opus medium\s+\$40\.00/)
-  expect(r.text).toMatch(/Balance\s+\$19\.50 \(49 %\)/)
+  expect(r.text).toMatch(/Gross balance \(before re-work\)\s+\$19\.50 \(49 %\)/)
   expect(r.text).not.toMatch(/^Vs\. always/m)
   expect(r.text).toMatch(/Compared with Opus medium for every turn/)
 })
@@ -1435,7 +1435,7 @@ test('/router stats with compareWith first keeps the chat\'s first model', { opt
   await start($)
   const r = await $.command.run({ command: 'router', args: 'stats' })
   expect(r.text).toMatch(/Cost without router\s+\$0\.50/)
-  expect(r.text).toMatch(/Balance\s+−\$19\.50/)
+  expect(r.text).toMatch(/Gross balance \(before re-work\)\s+−\$19\.50/)
   expect(r.text).toMatch(/^Vs\. always opus medium/m)
 })
 
@@ -1443,7 +1443,7 @@ test('/router stats with compareWith history prices on the mix from prompt-route
   const now = Date.now()
   const log = [
     { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-opus-5-5', baseline: 'claude-haiku-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
-    { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-haiku-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
+    { kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } },
   ].map(r => JSON.stringify(r)).join('\n')
   const history = JSON.stringify({ version: 1, before: 0, computedAt: 0, tokens: { 'claude-opus-5-5|medium': 100, 'claude-haiku-5-5|': 100 } })
   engine(on, PICK.same, { now, files: { '*/prompt-router-stats.jsonl': `${log}\n`, '*/prompt-router-history.json': history } })
@@ -1455,7 +1455,7 @@ test('/router stats with compareWith history prices on the mix from prompt-route
 
 test('/router stats with compareWith history and no history file falls back to Opus medium and says so', { options: { compareWith: 'history' } } as any, async ($: any, on: any) => {
   const now = Date.now()
-  const log = JSON.stringify({ kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-haiku-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } })
+  const log = JSON.stringify({ kind: 'turn', ts: now, platform: 'claude-code', chat: 'c', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', effort: 'medium', baseEffort: 'medium', usage: { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 } })
   engine(on, PICK.same, { now, files: { '*/prompt-router-stats.jsonl': `${log}\n` } })
   await start($)
   const r = await $.command.run({ command: 'router', args: 'stats' })
