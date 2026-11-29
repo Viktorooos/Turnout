@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, bypassed, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
@@ -76,6 +76,8 @@ let seenModel = ''
 let turnLevel: Level | null = null
 // The level the mod puts on requests, and the picker level it saw when it took over.
 let hold: { level: Level; base: string } | null = null
+// The effort the router's last quiet change replaced, for /router undo ('' = nothing to undo).
+let undoTo: Level | '' = ''
 let lastEffort = ''
 // The model the mod puts on main-chat requests when the model setting could not be changed,
 // and the model the engine named when it took over.
@@ -696,6 +698,13 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   if (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge') return e
   const text = typed(e.text)
   if (!text || text.startsWith('/')) return e
+  undoTo = ''
+  // "!" first: this prompt goes on as typed, with no classifier call and nothing noted.
+  const own = bypassed(text)
+  if (own !== null) {
+    const at = e.text.indexOf(text)
+    return { ...e, text: at < 0 ? own : `${e.text.slice(0, at)}${own}${e.text.slice(at + text.length)}` }
+  }
   lastPromptKey = promptKey(text)
   lastRedo = isRedo(text)
   routerAsked = false
@@ -748,15 +757,16 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask') askEffort = { now }
+      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
       else {
+        undoTo = now || 'medium'
         await applyLevel($, p.effort)
         changes.push(`Effort: ${NAMES[p.effort]}${now ? ` (was ${NAMES[now]})` : ''}`)
       }
     }
     if (changes.length && cfg.notifications === 'on') {
       try {
-        await $.ui.toast(`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}`)
+        await $.ui.toast(`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}${undoTo ? ' · /router undo' : ''}`)
       } catch {
         // The footer label still shows it.
       }
@@ -1125,7 +1135,7 @@ export const register: Register = (on, options) => {
     lastTurnModel = ''
     manualUp = false
     await loadOptions($)
-    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, or the panel', argumentHint: '[off|on|stats|panel]' })
+    await $.command.register({ name: 'router', description: 'Prompt Router: status, off / on, stats, undo, or the panel', argumentHint: '[off|on|stats|undo|panel]' })
     await $.tool.register({
       name: 'test',
       description: 'Test the Prompt Router classifier: runs each case through the same model call as a live prompt and returns one line per case (id, where, model, effort, why).',
@@ -1422,6 +1432,13 @@ export const register: Register = (on, options) => {
       await setEnabled($, arg === 'on')
       return { text: enabled ? 'Prompt Router is on.' : 'Prompt Router is off. Turn it back on with /router on.' }
     }
+    if (arg === 'undo') {
+      if (!undoTo) return { text: 'Nothing to undo: the router changed no effort on the last prompt.' }
+      const back = undoTo
+      undoTo = ''
+      await applyLevel($, back)
+      return { text: `Effort back to ${NAMES[back]}.` }
+    }
     if (arg === 'panel' || arg === 'pane') {
       const r = await $.ui.open({ id: PANE, title: PANE_TITLE })
       return { text: r.isPlaced ? 'Prompt Router pane opened.' : `The Prompt Router pane could not open${r.reason ? `: ${r.reason}` : ''}.` }
@@ -1455,7 +1472,7 @@ export const register: Register = (on, options) => {
         ...describeOptions(opts).map(l => `  ${l}`),
         cfgNote,
         ...(cfg.stats === 'on' ? [`Savings compared with ${compareLabel(compareNow())}${cfg.compareWith === 'history' && !history ? (historyComputing ? ' (history still being counted)' : ' (no history from before the router)') : ''}.`] : []),
-        'Commands: /router off, /router on, /router stats.',
+        'Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set). Start a prompt with ! to skip the router for it.',
         'The pane beside the chat: /router panel.',
       ].filter(Boolean).join('\n'),
     }

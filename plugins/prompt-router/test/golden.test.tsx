@@ -174,7 +174,7 @@ const NOTE_CASES: NoteCase[] = [
   { name: 'session-long', reply: reply('here', 'opus', 'medium'), tokens: 150000 },
 ]
 const MODES: Record<string, Record<string, string>> = {
-  ask: {},
+  ask: { effortDetection: 'ask' },
   auto: { effortDetection: 'auto', firstChatDetection: 'auto', midChatModelDetection: 'auto', subagentSuggestions: 'auto', sessionSuggestions: 'ask' },
   'auto-mid-ask': { effortDetection: 'auto', firstChatDetection: 'auto', subagentSuggestions: 'auto' },
   off: { effortDetection: 'off', firstChatDetection: 'off', midChatModelDetection: 'off', subagentSuggestions: 'off', sessionSuggestions: 'off' },
@@ -196,7 +196,7 @@ for (const [mode, options] of Object.entries(MODES)) {
 const TURN = { answer: '', durationMs: 4000, isAborted: false, reason: 'answer' }
 const usage = (model: string) => ({ input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 30000, cache_creation_input_tokens: 500, model })
 
-gtest('golden log: five turns', null, async ($: any, on: any) => {
+gtest('golden log: five turns', { effortDetection: 'ask' }, async ($: any, on: any) => {
   const replies = [reply('here', 'haiku', 'low'), reply('subagent', 'haiku', 'low'), reply('keep', 'keep', 'keep'), reply('here', 'opus', 'high'), reply('session', 'sonnet', 'medium')]
   let i = 0
   // After the first turn (i >= 1) the chat has an answer, so later prompts are not first.

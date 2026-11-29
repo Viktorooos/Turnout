@@ -35,7 +35,8 @@ export function compareTarget(v: string): { model: Model; effort: Level } | null
 
 // One switch per feature; the first value of each is the default.
 export const SWITCHES = {
-  effortDetection: ['ask', 'auto', 'off'],
+  // auto: a one-level change is set with a toast; a jump of two or more levels is asked (bigJump).
+  effortDetection: ['auto', 'ask', 'off'],
   firstChatDetection: ['ask', 'auto', 'off'],
   midChatModelDetection: ['ask', 'auto', 'off'],
   // auto: the suggested subagent runs right away, with no "Where should this go?" (one line tells the user).
@@ -151,6 +152,17 @@ export function quickReply(text: string): boolean {
   const words = t.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   if (words.length > 5) return false
   return words.every(w => QUICK_WORDS.has(w) || /^\d{1,3}$/.test(w) || /^\p{L}$/u.test(w))
+}
+
+// An effort change of two or more levels (medium → xhigh, high → low): asked even in the auto mode.
+// An unknown current effort counts as medium.
+export function bigJump(now: Level | '', to: Level) {
+  return Math.abs(LEVELS.indexOf(to) - LEVELS.indexOf(now || 'medium')) >= 2
+}
+
+// A prompt that starts with "!" skips the router once; the text it goes on with, or null.
+export function bypassed(text: string) {
+  return text.startsWith('!') && !text.startsWith('!!') ? text.slice(1).trimStart() : null
 }
 
 // A model the router may offer: an unknown or unavailable one keeps the chat's current model

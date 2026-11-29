@@ -51,7 +51,7 @@ const NOTE_CASES: NoteCase[] = [
   { name: 'session-long', reply: reply('here', 'opus', 'medium'), tokens: 150000 },
 ]
 const MODES: Record<string, Record<string, string>> = {
-  ask: {},
+  ask: { effortDetection: 'ask' },
   auto: { effortDetection: 'auto', firstChatDetection: 'auto', midChatModelDetection: 'auto', subagentSuggestions: 'auto', sessionSuggestions: 'ask' },
   'auto-mid-ask': { effortDetection: 'auto', firstChatDetection: 'auto', subagentSuggestions: 'auto' },
   off: { effortDetection: 'off', firstChatDetection: 'off', midChatModelDetection: 'off', subagentSuggestions: 'off', sessionSuggestions: 'off' },
@@ -71,7 +71,7 @@ for (const [mode, options] of Object.entries(MODES)) {
 
 // golden.test.tsx's five turns: the decision and accept records the flow writes, as the stats log holds them.
 test('flow log: five turns give the golden decision and accept records', () => {
-  const n: Ctx = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
+  const n: Ctx = { cfg: toConfig({ effortDetection: 'ask' }), names: CLAUDE_CODE_NAMES }
   const classifier = { model: IDS.haiku, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 }
   const base = { ts: NOW, platform: 'claude-code', chat: '<chat>', from: 'opus', now: 'medium' as const, classifier }
   const records: string[] = []
@@ -117,4 +117,15 @@ test('initiation: user_asked only after the user picked New session, own_initiat
   expect(sessionThen(n, p, true)).toContain('initiation "user_asked"')
   expect(sessionThen(n, p, true, false)).toContain('initiation "own_initiative"')
   expect(autoSessionNote(n, p)).not.toContain('user_asked')
+})
+
+test('route: effort auto sets a one-level change and asks for a jump of two or more', () => {
+  const n = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
+  const p = (effort: string) => ({ where: 'here', model: 'opus', effort, work: 'continue', why: 'x' }) as any
+  const go = (effort: string, now: any) => route(n, { p: p(effort), now, from: 'claude-opus-5-5', classified: true, midTurn: false, inApp: true })
+  expect(go('high', 'medium').apply).toEqual({ effort: 'high' })
+  expect(go('high', 'medium').note).toBeUndefined()
+  expect(go('max', 'medium').apply).toEqual({})
+  expect(go('max', 'medium').note).toMatch(/suggests effort max instead of medium/)
+  expect(go('low', 'high').note).toMatch(/suggests effort low instead of high/)
 })

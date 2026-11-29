@@ -2,7 +2,7 @@
 // to change, toast and record. Claude Code's semantics (hooks/register.tsx decide()) with time, tool
 // and model names passed in, so another host (OpenCode) can run the same flow.
 import type { Level } from '../types'
-import { DECIDE_OTHER, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
+import { DECIDE_OTHER, MODEL_NAMES, bigJump, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
 import type { Config, Model, Pick, Where } from './router.ts'
 import type { Accept, Decision } from './stats.ts'
 
@@ -24,6 +24,8 @@ export type Names = {
   sessionThen?: (p: Pick, inApp: boolean, asked?: boolean) => string
   /** The host's own "call the … tool" for a subagent on p (default: the agent tool with model and effort). */
   agentCall?: (p: Pick) => string
+  /** Appended to the toast of an effort the router set by itself: how to put it back (" · /router undo"). */
+  undo?: string
 }
 
 export const CLAUDE_CODE_NAMES: Names = {
@@ -34,6 +36,7 @@ export const CLAUDE_CODE_NAMES: Names = {
   modelName: m => MODEL_NAMES[m],
   modelId: m => MODELS[m],
   effortOf: l => NAMES[l],
+  undo: ' · /router undo',
 }
 
 export type Ctx = { cfg: Config; names: Names }
@@ -181,13 +184,13 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask') askEffort = { now }
+      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
       else {
         apply.effort = p.effort
         changes.push(`Effort: ${names.effortOf(p.effort)}${now ? ` (was ${names.effortOf(now)})` : ''}`)
       }
     }
-    const toasts = changes.length && cfg.notifications === 'on' ? [`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}`] : []
+    const toasts = changes.length && cfg.notifications === 'on' ? [`${changes.join(', ')}${p.why ? `, ${p.why}` : ''}${apply.effort ? names.undo ?? '' : ''}`] : []
     if (askModel || askEffort) return { note: switchNote(n, p, askModel, askEffort), apply, toasts, ...asked('here') }
     const changed = { model: apply.model ?? from, effort: apply.effort ?? now }
     return { apply, toasts, decision: { where: 'here', to: changed, outcome: 'applied', p } }

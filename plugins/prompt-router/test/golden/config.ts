@@ -22,7 +22,7 @@ export default {
     "rules": "",
     "language": "auto",
     "classifier": "haiku",
-    "effortDetection": "ask",
+    "effortDetection": "auto",
     "firstChatDetection": "ask",
     "midChatModelDetection": "ask",
     "subagentSuggestions": "ask",
@@ -35,14 +35,14 @@ export default {
     "savingsIn": "limit"
   },
   "status": [
-    "Prompt Router is on (classifier haiku, effort mode ask, model mode ask).",
+    "Prompt Router is on (classifier haiku, effort mode auto, model mode ask).",
     "This chat runs on an unknown model so far, effort Medium.",
     "Options (value and where it came from):",
     "  project: (empty) (default)",
     "  rules: (empty) (default)",
     "  language: auto (default)",
     "  classifier: haiku (default)",
-    "  effortDetection: ask (default)",
+    "  effortDetection: auto (default)",
     "  firstChatDetection: ask (default)",
     "  midChatModelDetection: ask (default)",
     "  subagentSuggestions: ask (default)",
@@ -54,7 +54,7 @@ export default {
     "  compareWith: first (default)",
     "  savingsIn: limit (default)",
     "Savings compared with the chat's first model.",
-    "Commands: /router off, /router on, /router stats.",
+    "Commands: /router off, /router on, /router stats, /router undo (puts back the effort the router just set). Start a prompt with ! to skip the router for it.",
     "The pane beside the chat: /router panel."
   ]
 } as Record<string, unknown>

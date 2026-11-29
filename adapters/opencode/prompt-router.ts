@@ -29,7 +29,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
 import type { Level } from '../../plugins/prompt-router/types/index.d.ts'
-import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, pickLine, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
+import { ALL_MODELS, BASE_MODELS, LEVELS, NAMES, TEMPLATE, pickLine, bypassed, asLevel, clip, compareTarget, isRedo, describeOptions, knownModel, optionsLine, parseFollows, parsePick, pickPrompt, promptKey, quickReply, toConfig, typed } from '../../plugins/prompt-router/core/router.ts'
 import type { Chat, Config, Model, Pick, Where } from '../../plugins/prompt-router/core/router.ts'
 import { acceptRecord, declinedAtEnd, decisionRecord, finalizePick, isRouterQuestion, route, spawnAccepts } from '../../plugins/prompt-router/core/flow.ts'
 import type { Ctx } from '../../plugins/prompt-router/core/flow.ts'
@@ -441,6 +441,13 @@ export function routerPlugin(tool: ToolFn) {
     async function decide(sid: string, st: ChatState, parts: Part[]) {
       const text = typed(textOf(parts))
       if (!text || text.startsWith('/')) return
+      // "!" first: this prompt goes on as typed, with no classifier call and nothing noted.
+      const own = bypassed(text)
+      if (own !== null) {
+        const part = parts.find(p => p.type === 'text' && !p.synthetic && p.text?.includes(text))
+        if (part) part.text = (part.text ?? '').replace(text, () => own)
+        return
+      }
       st.turnLevel = null
       st.offer = null
       st.routerAsked = false

@@ -17,7 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 
 export const DEFAULT_OPTIONS = {
   classifier: 'light',
-  effortDetection: 'ask',
+  effortDetection: 'auto',
   firstChatDetection: 'ask',
   midChatModelDetection: 'ask',
   subagentSuggestions: 'ask',

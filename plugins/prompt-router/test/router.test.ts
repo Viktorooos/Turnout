@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
+import { bigJump, bypassed, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
 
 // Canned classifier replies; nothing here calls a real model.
 const PICK = {
@@ -128,7 +128,7 @@ test('keep answers and slash commands pass untouched', async ($: any, on: any) =
   expect(seen.prompts.length).toBe(before)
 })
 
-test('subagent pick: appends the AskUserQuestion note with the Agent call', async ($: any, on: any) => {
+test('subagent pick (effort ask): appends the AskUserQuestion note with the Agent call', { options: { effortDetection: 'ask' } } as any, async ($: any, on: any) => {
   const seen = engine(on, PICK.subagent)
   await start($)
   await submit($, 'run the whole test suite and tell me what fails')
@@ -213,7 +213,7 @@ test('first prompt, the current model fits: the model stays', async ($: any, on:
   expect(seen.toasts).toEqual([])
 })
 
-test('modelMode ask: does not switch, tells Claude to offer it', { options: { modelMode: 'ask' } } as any, async ($: any, on: any) => {
+test('modelMode ask: does not switch, tells Claude to offer it', { options: { modelMode: 'ask', effortDetection: 'ask' } } as any, async ($: any, on: any) => {
   const seen = engine(on, PICK.subagent, { isFirst: true, rows: [MODEL_ROW] })
   await start($)
   await submit($, 'run the tests')
@@ -313,8 +313,8 @@ test('/router off, on and status', async ($: any, on: any) => {
   expect(seen.sent).toEqual(['run the tests'])
   expect(seen.prompts).toEqual([])
   const status = await $.command.run({ command: 'router', args: '' })
-  expect(status.text).toMatch(/^Prompt Router is off \(classifier haiku, effort mode ask, model mode ask\)\./)
-  expect(status.text).toMatch(/Commands: \/router off, \/router on, \/router stats\./)
+  expect(status.text).toMatch(/^Prompt Router is off \(classifier haiku, effort mode auto, model mode ask\)\./)
+  expect(status.text).toMatch(/Commands: \/router off, \/router on, \/router stats, \/router undo .*Start a prompt with ! to skip the router/)
   const back = await $.command.run({ command: 'router', args: 'on' })
   expect(back.text).toBe('Prompt Router is on.')
   await submit($, 'run the tests')
@@ -368,7 +368,7 @@ test('classifier opus: the routing call runs on Opus', { options: { classifier: 
   expect(seen.models).toEqual(['claude-opus-5-5'])
 })
 
-test('defaults ask: one dialog for model and effort, nothing switched', async ($: any, on: any) => {
+test('ask: one dialog for model and effort, nothing switched', { options: { effortDetection: 'ask' } } as any, async ($: any, on: any) => {
   const seen = engine(on, '{"where": "here", "model": "haiku", "effort": "low", "why": "short message"}', { isFirst: true, rows: [MODEL_ROW] })
   await start($)
   await submit($, 'write a message wishing a colleague a nice day')
@@ -382,7 +382,7 @@ test('defaults ask: one dialog for model and effort, nothing switched', async ($
   expect(seen.sent[0]).not.toMatch(/set_session_model "/)
 })
 
-test('defaults ask: an effort change alone is asked too', async ($: any, on: any) => {
+test('effortDetection ask: an effort change alone is asked too', { options: { effortDetection: 'ask' } } as any, async ($: any, on: any) => {
   const seen = engine(on, PICK.here)
   await start($)
   await submit($, 'fix that too')
@@ -476,12 +476,13 @@ test('a chat running on Fable can keep Fable', async ($: any, on: any) => {
   expect(seen.prompts[0]).toMatch(/\|fable"/)
 })
 
-test('max stays max (auto): the effort is set to max', { options: { effortMode: 'auto', modelMode: 'auto' } } as any, async ($: any, on: any) => {
+test('max stays max (auto): a jump from medium to max is offered as max, never set unasked', { options: { effortMode: 'auto', modelMode: 'auto' } } as any, async ($: any, on: any) => {
   const seen = engine(on, '{"where": "here", "model": "opus", "effort": "max", "why": "irreversible production fix"}')
   await start($)
   await submit($, 'run the one-off production data repair, maximum care')
-  expect(seen.sets).toEqual(['max'])
-  expect(seen.toasts.join(' ')).toMatch(/Effort: Max \(was Medium\)/)
+  expect(seen.sets).toEqual([])
+  expect(seen.sent[0]).toMatch(/suggests effort max instead of medium/)
+  expect(seen.sent[0]).toMatch(/"Switch \(Max\)", "Keep as is"/)
 })
 
 test('max (ask): offered as Switch (Max) through the mod tool', async ($: any, on: any) => {
@@ -661,7 +662,7 @@ test('here on a cheaper model (ask): offers a subagent or staying here, switches
   expect(seen.toasts).toEqual([])
 })
 
-test('here on a stronger model: the same offer, the chat model stays', async ($: any, on: any) => {
+test('here on a stronger model: the same offer, the chat model stays', { options: { effortDetection: 'ask' } } as any, async ($: any, on: any) => {
   const seen = engine(on, OTHER.higher, { model: 'claude-haiku-5-5', rows: [{ ...MODEL_ROW, value: 'haiku' }] })
   await start($)
   await submit($, 'now work out the sync logic for it')
@@ -730,7 +731,7 @@ const saved = (options: Record<string, string>) => ({ options } as any)
 
 test('toConfig: the new keys, the old ones when they are missing, defaults otherwise', () => {
   const d = toConfig({})
-  expect([d.effortDetection, d.firstChatDetection, d.midChatModelDetection, d.subagentSuggestions, d.sessionSuggestions, d.notifications]).toEqual(['ask', 'ask', 'ask', 'ask', 'ask', 'on'])
+  expect([d.effortDetection, d.firstChatDetection, d.midChatModelDetection, d.subagentSuggestions, d.sessionSuggestions, d.notifications]).toEqual(['auto', 'ask', 'ask', 'ask', 'ask', 'on'])
   const n = toConfig({ effortDetection: 'off', firstChatDetection: 'auto', midChatModelDetection: 'off', subagentSuggestions: 'off', sessionSuggestions: 'off', notifications: 'off' })
   expect([n.effortDetection, n.firstChatDetection, n.midChatModelDetection, n.subagentSuggestions, n.sessionSuggestions, n.notifications]).toEqual(['off', 'auto', 'off', 'off', 'off', 'off'])
   const old = toConfig({ effortMode: 'auto', modelMode: 'auto' })
@@ -741,7 +742,7 @@ test('toConfig: the new keys, the old ones when they are missing, defaults other
   expect([both.effortDetection, both.firstChatDetection, both.midChatModelDetection]).toEqual(['ask', 'auto', 'ask'])
   expect(toConfig({ midChatModelDetection: 'auto' }).midChatModelDetection).toBe('auto')
   const bad = toConfig({ effortDetection: 'sometimes', midChatModelDetection: 'sometimes', notifications: 'loud', subagentSuggestions: 1 })
-  expect([bad.effortDetection, bad.midChatModelDetection, bad.notifications, bad.subagentSuggestions]).toEqual(['ask', 'ask', 'on', 'ask'])
+  expect([bad.effortDetection, bad.midChatModelDetection, bad.notifications, bad.subagentSuggestions]).toEqual(['auto', 'ask', 'on', 'ask'])
 })
 
 test('optionSources: each option says whether the new key, the old key or the default set it', () => {
@@ -789,7 +790,7 @@ test('firstChatDetection off: the first prompt keeps its model, the effort is st
   expect(seen.toasts.join(' ')).not.toMatch(/Model/)
 })
 
-test('midChatModelDetection off: no Subagent / Stay here question, only the effort', saved({ midChatModelDetection: 'off' }), async ($: any, on: any) => {
+test('midChatModelDetection off: no Subagent / Stay here question, only the effort', saved({ midChatModelDetection: 'off', effortDetection: 'ask' }), async ($: any, on: any) => {
   const seen = engine(on, OTHER.lower, { rows: [MODEL_ROW], files: FULL({ midChatModelDetection: 'off' }) })
   await start($)
   await submit($, 'rename the keys we just found')
@@ -816,7 +817,7 @@ test('midChatModelDetection auto: no question, the agent decides between the sub
   expect(seen.sets).toEqual([])
 })
 
-test('midChatModelDetection auto with effortDetection ask: only the effort is asked, and only when staying here', saved({ midChatModelDetection: 'auto' }), async ($: any, on: any) => {
+test('midChatModelDetection auto with effortDetection ask: only the effort is asked, and only when staying here', saved({ midChatModelDetection: 'auto', effortDetection: 'ask' }), async ($: any, on: any) => {
   const seen = engine(on, OTHER.lower, { rows: [MODEL_ROW], files: FULL({ midChatModelDetection: 'auto' }) })
   await start($)
   await submit($, 'rename the keys we just found')
@@ -843,7 +844,7 @@ test('midChatModelDetection off leaves the first prompt alone: its model is stil
   expect(seen.sets).toEqual(['sonnet'])
 })
 
-test('subagentSuggestions off: a subagent pick is handled as here', saved({ subagentSuggestions: 'off' }), async ($: any, on: any) => {
+test('subagentSuggestions off: a subagent pick is handled as here', saved({ subagentSuggestions: 'off', effortDetection: 'ask' }), async ($: any, on: any) => {
   const seen = engine(on, '{"where": "subagent", "model": "opus", "effort": "low", "why": "just run the tests"}', { files: FULL({ subagentSuggestions: 'off' }) })
   await start($)
   await submit($, 'run the whole test suite and tell me what fails')
@@ -1071,12 +1072,12 @@ test("stats: a main-chat turn notes the effort it ran at and the person's own", 
   })
   on('turn.complete', () => ({ text: '', usage: { input_tokens: 10, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: 'claude-opus-5-5' } }))
   await start($)
-  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'high', messageCount: 1 }));
+  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'medium', messageCount: 1 }));
   await submit($, 'what does this regex match')
-  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', effort: 'high', messageCount: 1 }));
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', effort: 'medium', messageCount: 1 }));
   await $.turn.complete(TURN_DONE)
   const t = statsLines(seen).filter((x: any) => x.kind === 'turn').at(-1)
-  expect(t).toMatchObject({ effort: 'low', baseEffort: 'high' })
+  expect(t).toMatchObject({ effort: 'low', baseEffort: 'medium' })
 })
 
 test('stats: a turn after the person moved the picker above what the router set is marked manual', { options: { effortDetection: 'auto' } } as any, async ($: any, on: any) => {
@@ -1086,7 +1087,7 @@ test('stats: a turn after the person moved the picker above what the router set 
   })
   on('turn.complete', () => ({ text: '', usage: { input_tokens: 10, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: 'claude-opus-5-5' } }))
   await start($)
-  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'high', messageCount: 1 }));
+  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'medium', messageCount: 1 }));
   await submit($, 'why is the list slow')
   // The picker shows the level the router set.
   for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', effort: 'low', messageCount: 1 }));
@@ -1571,13 +1572,13 @@ test("stats: after a reload, an effort the router set still counts as the router
   })
   on('turn.complete', () => ({ text: '', usage: { input_tokens: 10, output_tokens: 10, model: 'claude-opus-5-5' } }))
   await start($)
-  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'high', messageCount: 1 }));
+  for await (const _ of $.turn.step({ turnId: 't0', index: 0, model: 'claude-opus-5-5', effort: 'medium', messageCount: 1 }));
   await submit($, 'what does this regex match')
   await start($)
   for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', effort: 'low', messageCount: 1 }));
   await $.turn.complete(TURN_DONE)
   const t = statsLines(seen).filter((x: any) => x.kind === 'turn').at(-1)
-  expect(t).toMatchObject({ effort: 'low', baseEffort: 'high' })
+  expect(t).toMatchObject({ effort: 'low', baseEffort: 'medium' })
 })
 
 test('stats: a session the router started takes the parent chat\'s baseline and belongs to its task; one handoff, once', async ($: any, on: any) => {
@@ -1740,4 +1741,55 @@ test('the test tool refuses paths outside the log and plugin folders', async ($:
   }
   expect(seen.prompts.length).toBe(asked)
   expect(seen.writes.some(w => /out\.tsv|"[^"]*\.\.\/settings\.json/.test(JSON.parse(w).path))).toBe(false)
+})
+
+test('defaults: a one-level effort change is set quietly with a toast that says how to undo it', async ($: any, on: any) => {
+  const seen = engine(on, PICK.here)
+  await start($)
+  await submit($, 'fix that too')
+  expect(seen.sent).toEqual(['fix that too'])
+  expect(seen.sets).toEqual(['low'])
+  expect(seen.toasts.join(' ')).toMatch(/Effort: Low \(was Medium\), small follow-up · \/router undo/)
+})
+
+test('defaults: a jump of two or more effort levels is asked first', async ($: any, on: any) => {
+  const seen = engine(on, '{"where": "here", "model": "opus", "effort": "xhigh", "why": "a long hard job"}')
+  await start($)
+  await submit($, 'migrate the whole billing schema')
+  expect(seen.sets).toEqual([])
+  expect(seen.sent[0]).toMatch(/\[Prompt Router suggests effort xhigh instead of medium/)
+})
+
+test('/router undo puts back the effort the router just set', async ($: any, on: any) => {
+  const seen = engine(on, PICK.here)
+  await start($)
+  await submit($, 'fix that too')
+  const r = await $.command.run({ command: 'router', args: 'undo' })
+  expect(seen.sets).toEqual(['low', 'medium'])
+  expect(r.text).toMatch(/Effort back to Medium/)
+  const again = await $.command.run({ command: 'router', args: 'undo' })
+  expect(again.text).toMatch(/Nothing to undo/)
+  expect(seen.sets).toEqual(['low', 'medium'])
+})
+
+test('a prompt starting with ! skips the router once and goes on without the !', async ($: any, on: any) => {
+  const seen = engine(on, PICK.subagent)
+  await start($)
+  await submit($, '! run this on opus, no questions')
+  expect(seen.prompts.length).toBe(0)
+  expect(seen.sent).toEqual(['run this on opus, no questions'])
+  expect(seen.sets).toEqual([])
+  await submit($, 'run the tests')
+  expect(seen.prompts.length).toBe(1)
+})
+
+test('bypassed and bigJump', () => {
+  expect(bypassed('!  do it on opus')).toBe('do it on opus')
+  expect(bypassed('!!redo')).toBeNull()
+  expect(bypassed('fix it!')).toBeNull()
+  expect(bigJump('medium', 'high')).toBe(false)
+  expect(bigJump('medium', 'xhigh')).toBe(true)
+  expect(bigJump('high', 'low')).toBe(true)
+  expect(bigJump('', 'low')).toBe(false)
+  expect(bigJump('', 'max')).toBe(true)
 })
