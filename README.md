@@ -16,8 +16,7 @@
 **What it costs:** one Haiku call per prompt, about **$0.0005** and a median **3.2 s** wait (90th percentile 4.4 s). Plain replies like *yes*, *ok* or *option 2* skip the call.
 **What it saved:** **+$104** in the author's month after re-work (95 %: +$45 to +$165), $235 (5.9 %) before it. One user, list prices, details [below](#measured-results).
 
-<!-- TODO: record docs/images/demo.gif (about 20 s: type a prompt unrelated to the chat, the "Where should this go?" dialog appears, pick "New session") -->
-![The "Where should this go?" dialog](docs/images/demo.gif)
+![A prompt unrelated to the chat: the router asks "Where should this go?" and the work goes to a new session](docs/images/demo.gif)
 
 ## Why
 
@@ -70,6 +69,13 @@ When a prompt does not belong in this chat, the agent asks before it starts:
 ```
 
 A one-level effort change needs no question: `Effort: Low (was Medium), small follow-up to the last fix · /router undo`.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/effort-undo.gif" alt="A small follow-up: effort goes from Medium to Low with a note, and /router undo puts Medium back" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/images/subagent.gif" alt="A code search goes to a Haiku subagent: only its summary comes back and the chat's context barely grows" width="100%"></td>
+</tr>
+</table>
 
 `/router panel` opens the pane beside the chat (Claude Code): what the router saved, this chat's model, effort and context, the cache countdown and every setting. Savings are the author's measured November, the rest is sample data ([more](docs/details.md#the-pane)).
 

@@ -30,8 +30,8 @@ const THEMES = {
   },
 }
 
-// Drawing helpers for one theme.
-function kit(mode) {
+// Drawing helpers for one theme (demo.mjs draws the GIF frames with them too).
+export function kit(mode) {
   const dark = mode === 'dark'
   const T = THEMES[mode]
   const i = dark ? 1 : 0 // the lighter tone of each pair reads on dark
@@ -386,13 +386,16 @@ const DRAW = {
   'pane-saved-cache': savedCache, 'pane-this-chat': thisChat,
   'pane-settings-a': K => settings(K, 'a'), 'pane-settings-b': K => settings(K, 'b'), 'pane-details': details,
 }
-const written = []
-for (const mode of ['light', 'dark']) {
-  const K = kit(mode)
-  for (const [name, draw] of Object.entries(DRAW)) {
-    const file = `${name}-${mode}.svg`
-    writeFileSync(join(OUT, file), draw(K))
-    written.push(file)
+// Imported by demo.mjs for kit(): write the pictures only when run.
+if (import.meta.main) {
+  const written = []
+  for (const mode of ['light', 'dark']) {
+    const K = kit(mode)
+    for (const [name, draw] of Object.entries(DRAW)) {
+      const file = `${name}-${mode}.svg`
+      writeFileSync(join(OUT, file), draw(K))
+      written.push(file)
+    }
   }
+  console.log('wrote', written.join(', '))
 }
-console.log('wrote', written.join(', '))

@@ -105,7 +105,7 @@ Tools the agent calls: `switch` and `test` (Claude Code); `router_switch`, `rout
 | Claude Code unit tests | `cd plugins/prompt-router && claude plugin test . && node --test test/node/` |
 | Plugin manifest | `cd plugins/prompt-router && claude plugin validate .` |
 | OpenCode and shared tests | `node --test adapters/*/test/` |
-| README pictures | `node images/generate.mjs` |
+| README pictures | `node images/generate.mjs` (SVG), `node images/demo.mjs` (GIFs; macOS Quick Look + ffmpeg) |
 | Live eval | ask Claude to run `mcp__prompt-router__test` with `file` = `plugins/prompt-router/test/cases.json`, `runs` = `3`, `out` = a TSV, then `python3 -I plugins/prompt-router/test/eval.py <out.tsv>` |
 
 Unit tests use canned classifier replies, no model calls.
