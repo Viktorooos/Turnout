@@ -119,6 +119,10 @@ The author's month, 31 Oct – 29 Nov 2026, Claude Code, `classifier: haiku`:
 
 One user, one month, list-price estimates, no control group. Method, ranges and where the money comes from: [docs/savings.md](docs/savings.md).
 
+**What the saving is measured against.** The model you would have started the work on yourself: each chat's first model, and for a subagent the main chat's model. That is the closest to what you would really pay without the router: 5.9 % ($235) over the month, about 2.6 % (+$104) after re-work. The `compareWith` setting picks another baseline: a fixed model and effort (`opus-medium` = "always Opus") or `history`, your model mix from before the router (Claude Code only).
+
+**Compared with other routers' numbers.** Most report savings against always using the priciest model, count only the prompts they re-routed, route to cheaper models from other providers too, and take nothing off for re-work. Counted that way (only re-routed turns vs. always Opus), the same data shows **29 %**. The difference comes from the baseline, not the router.
+
 **On a subscription** the saving shows as a weekly limit that lasts longer, not as money: the pane shows it as a share of the limit, assuming the limit moves with list price.
 
 ## FAQ
