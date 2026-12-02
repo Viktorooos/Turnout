@@ -137,8 +137,9 @@ async function appendLog($: EngineInterface, path: string, text: string, mode: '
     let old = ''
     try {
       old = String(await $.fs.read(path))
-    } catch {
-      // No log yet.
+    } catch (err) {
+      // No log yet; one that is there but unreadable (over fs.read's 4 MiB) must not be overwritten.
+      if (await $.fs.exists(path)) throw err
     }
     await $.fs.write(path, mode === 'tail' ? `${old.slice(-20_000)}${text}` : rotate(old + text, await $.clock.now()))
   })
@@ -644,8 +645,18 @@ async function noteAccept($: EngineInterface) {
 async function readStats($: EngineInterface) {
   try {
     return String(await $.fs.read(statsPath()))
-  } catch {
-    return ''
+  } catch (err) {
+    if (!(await $.fs.exists(statsPath()).catch(() => false))) return ''
+    // Over fs.read's 4 MiB (the log keeps up to 5 MB): Node streams it whole, process.run would cut it at 4 MiB.
+    try {
+      let text = ''
+      const cat = $.process.spawn({ argv: ['node', '-e', 'require("fs").createReadStream(process.argv[1]).pipe(process.stdout)', statsPath()] })
+      for await (const piece of cat) if (piece.stream === 'stdout') text += piece.text
+      return text
+    } catch (err2) {
+      await log($, 'stats', `${String(err)}; ${String(err2)}`)
+      return ''
+    }
   }
 }
 
