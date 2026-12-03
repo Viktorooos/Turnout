@@ -572,11 +572,11 @@ test('a prompt starting with ! skips the router once and goes on without the !',
   assert.equal(named(calls, 'session.prompt').length, 0)
 })
 
-test('effort auto by default: a one-level change is set, a jump of two levels is asked', async () => {
+test('effort auto by default: a change of any size is set, never asked', async () => {
   const one = await setup({ reply: '{"where": "here", "model": "opus", "effort": "high", "why": "x"}', history: ongoing(S) })
   const a = await send(one.hooks, S, 'fix the race in the sync')
   assert.equal(said(a), 'fix the race in the sync')
-  const two = await setup({ reply: '{"where": "here", "model": "opus", "effort": "max", "why": "x"}', history: ongoing(S) })
+  const two = await setup({ reply: '{"where": "here", "model": "opus", "effort": "xhigh", "why": "x"}', history: ongoing(S) })
   const b = await send(two.hooks, S, 'fix the race in the sync')
-  assert.match(said(b), /suggests effort max instead of/)
+  assert.equal(said(b), 'fix the race in the sync')
 })

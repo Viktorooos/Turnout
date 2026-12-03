@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (2026-12-03)
+
+### Added
+- A long chat whose cache lapsed holds the next prompt back before it is sent, so the whole chat is not written to the cache again only to offer a new session. The prompt goes back in the box as typed with a toast; Enter sends it here past the router.
+- Subagent turns in the stats log carry the subagent type (`agentType`: `general-purpose`, `Plan`, `Explore`…), so you can see which agents cost the most.
+- Stats read a log over 4 MiB by streaming it through Node; records older than a week fold into one line per day.
+
+### Changed
+- A new session never starts on Haiku: a Haiku pick for a session goes to Sonnet (Haiku sessions were turned down far more often).
+- `effortDetection: auto` sets any effort change with a toast; only max is still asked.
+- `sessionSuggestions: auto` offers the new session as a card (New session / Do it here) with a toast, and again only 10 points later.
+- The questions load AskUserQuestion with ToolSearch when it is not loaded yet.
+
+### Fixed
+- `midChatModelDetection: auto` logged its decisions as asked although nothing was asked; they are logged as applied now, so the asked and accepted counts are right.
+
 ## 1.1.0 (2026-11-29)
 
 **Prompt Router is now Turnout.** The plugin id is `turnout@turnout`, tools are `mcp__turnout__*` and the OpenCode adapter is `turnout.ts`. In Claude Code your old settings and stats come with you: stats, history and usage files are copied (not moved) from `prompt-router-*` to `turnout-*` on the first session start, and options saved under the old `prompt-router` key still load. OpenCode does not carry over old stats or options yet.

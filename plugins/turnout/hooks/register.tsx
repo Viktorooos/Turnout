@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, bigJump, shellInput, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, shellInput, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
+import { longShare } from '../core/router.ts'
+import { ASK_LOAD, OFFER_THEN } from '../core/flow.ts'
 import { cacheCosts, cost, usageOf } from '../core/prices.ts'
 import type { Usage } from '../core/prices.ts'
 import { Pending, REFERENCE, withTranscripts, accuracyText, intervalText, historyCompare, balance, balanceParts, balances, byDay, chartFor, compareLabel, PERIOD_KEYS, glance, limitRate, isReference, isRough, modelTable, unlinkedNote, parseLog, rotate, signed, statsHtml, statsText, summarize, switchedModel, usd, pctWord } from '../core/stats.ts'
@@ -113,6 +115,8 @@ let lastAsked: { ts: number; where: Where; model: Model } | null = null
 const routedAgents = new Map<string, { base: string; context: number }>()
 // Requests (turn steps) each routed subagent made, for what it spared the main chat.
 const agentSteps = new Map<string, number>()
+// The subagent type (general-purpose, Plan, Explore…) each spawned agent was started as; logged on its turns.
+const agentTypes = new Map<string, string>()
 // The model of the main chat's last finished turn, to tell a turn the router switched models on.
 let lastTurnModel = ''
 // The person moved the picker above the model or effort the router set, since the last main-chat turn.
@@ -137,8 +141,9 @@ async function appendLog($: EngineInterface, path: string, text: string, mode: '
     let old = ''
     try {
       old = String(await $.fs.read(path))
-    } catch {
-      // No log yet.
+    } catch (err) {
+      // No log yet; one that is there but unreadable (over fs.read's 4 MiB) must not be overwritten.
+      if (await $.fs.exists(path)) throw err
     }
     await $.fs.write(path, mode === 'tail' ? `${old.slice(-20_000)}${text}` : rotate(old + text, await $.clock.now()))
   })
@@ -358,9 +363,24 @@ let pickedFrom = ''
 // The chat's context at the last pick, for the pane.
 let lastCtx: { tokens: number | null; window: number | null } = { tokens: null, window: null }
 let compactEnv: { pct?: unknown; window?: unknown } | null = null
+// Where the engine compacts this chat (its context breakdown); null: it did not say. Read once.
+let compactAt: number | null | undefined
+// The share at the last long-chat session offer and the last "past the share" toast: each comes
+// again only 10 points later, and from scratch once the chat is under the share (compacted).
+let offeredAt = 0
+let warnedAt = 0
 
-// The model's window cut to where Claude Code compacts the chat (the environment is read once).
+// The model's window cut to where the chat compacts: the engine's own threshold, else the
+// environment's override (read once), so newSessionAt always comes before compaction.
 async function usableWindow($: EngineInterface, window: number | undefined): Promise<number | undefined> {
+  if (compactAt === undefined) {
+    try {
+      compactAt = (await $.session.usage({ breakdown: 'summary' })).context.breakdown?.autoCompactThreshold ?? null
+    } catch {
+      compactAt = null
+    }
+  }
+  if (compactAt && compactAt > 0) return window && window > 0 ? Math.min(window, compactAt) : compactAt
   if (!compactEnv) {
     try {
       compactEnv = { pct: await $.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'), window: await $.env.get('CLAUDE_CODE_AUTO_COMPACT_WINDOW') }
@@ -396,7 +416,12 @@ async function pick($: EngineInterface, text: string, now: Level | ''): Promise<
   const parsed = parsePick(r.text, models, knownModel(model))
   lastFollows = parseFollows(r.text)
   if (!parsed && !/"where"\s*:\s*"keep"/.test(r.text)) await log($, 'parse', 'reply could not be parsed')
-  const p = parsed && preferSession(allowed(parsed, cfg), { tokens, window }, cfg)
+  // A long chat's session is offered again only 10 points after the last offer, so "Do it here" holds.
+  const long = longShare({ tokens, window }, cfg)
+  if (!long) offeredAt = 0
+  const ok = parsed && allowed(parsed, cfg)
+  const p = ok && (long && offeredAt && long < offeredAt + 10 ? ok : preferSession(ok, { tokens, window }, cfg))
+  if (p?.long) offeredAt = long
   const isFirst = !messages.some(m => m.role === 'assistant')
   await log($, 'pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${pickLine(r.text)}`)
   // The first prompt of a chat has nothing to leave: only its model and effort count.
@@ -427,7 +452,7 @@ function hereChoice(name: string, p: Pick, now: Level | '', effort: boolean) {
 // The question leads the note: a note that opens with the reason reads as a status line, and a model
 // in a long chat can skip the trailing part of it.
 function askFirst(options: string) {
-  return `ACTION FIRST, before any other step: call the AskUserQuestion tool (header "Turnout", the question "Where should this go?" with the reason in one sentence) with the options ${options}, the recommended one first, written in ${userLang(cfg)}. Do not answer or start the task until the user has picked one.`
+  return `ACTION FIRST, before any other step: call the AskUserQuestion tool${ASK_LOAD} (header "Turnout", the question "Where should this go?" with the reason in one sentence) with the options ${options}, the recommended one first, written in ${userLang(cfg)}. Do not answer or start the task until the user has picked one.`
 }
 
 function askNote(p: Pick, now: Level | '', midTurn = false, inApp = true) {
@@ -451,10 +476,10 @@ function runAgentNote(p: Pick, other?: Model) {
   return `${head}${p.why ? `, because: ${p.why}` : ''}. ${RUN_SUBAGENT} Call the Agent tool with model "${p.model}" and effort "${p.effort}"${brief} and have it return only a short result.${other ? " Never switch this chat's model for it." : ''}`
 }
 
-// sessionSuggestions auto: the chat is long, so the task goes to a new session with no question.
+// sessionSuggestions auto: the chat is long, so the task is offered a new session with no "Where should this go?".
 function autoSessionNote(p: Pick) {
   const label = `${MODEL_NAMES[p.model]} · ${p.effort}`
-  return `Turnout: this chat is long${p.why ? `, because: ${p.why}` : ''}, so run this prompt in a new session (${label}) without asking. Then: ${sessionThen(p, true, false)}`
+  return `Turnout: this chat is long${p.why ? `, because: ${p.why}` : ''}, so offer a new session (${label}) for this prompt before any other step. Then: ${sessionThen(p, true, false)}`
 }
 
 // A prompt that stays here but fits another model: a subagent on that model, or here on the chat's
@@ -471,16 +496,16 @@ function otherAutoNote(p: Pick, from: Model, now: Level | '') {
   const label = `${MODEL_NAMES[p.model]} · ${p.effort}`
   const here = hereChoice('Stay here', p, now, p.effort !== now)
   const stay = cfg.effortDetection === 'off' || p.effort === now ? 'handle the prompt normally.'
-    : cfg.effortDetection === 'ask' ? `ask the user only about the effort with the AskUserQuestion tool (header "Turnout", the question "Effort?" with the reason in one sentence) with the options ${here.options}, in ${userLang(cfg)}; ${here.then}`
+    : cfg.effortDetection === 'ask' ? `ask the user only about the effort with the AskUserQuestion tool${ASK_LOAD} (header "Turnout", the question "Effort?" with the reason in one sentence) with the options ${here.options}, in ${userLang(cfg)}; ${here.then}`
     : `${switchCall({ effort: p.effort })}, then handle the prompt.`
   return `Turnout: this prompt belongs to this chat but fits ${label} better than this chat's ${MODEL_NAMES[from]}${p.why ? `, because: ${p.why}` : ''}. This chat currently runs at effort ${now || 'unknown'}. Switching this chat's model would break its prompt cache, so never switch this chat's model for it. ${DECIDE_OTHER} Subagent = call the Agent tool with model "${p.model}" and effort "${p.effort}"; it does not see this chat, so give it everything it needs from this chat in its prompt, and have it return only a short result. Here = ${stay} ${TOLD_OTHER}`
 }
 
 // start_session is the desktop app's; in a terminal or VS Code the person opens the session.
-// asked: the user picked "New session"; without that (the auto mode) the session is only proposed as a
-// card, so start_session is never told the user asked for what they did not.
+// asked: the user picked "New session"; without that (the auto mode) the session is offered as a card
+// (offer: see OFFER_THEN in core/flow.ts).
 function sessionThen(p: Pick, inApp: boolean, asked = true) {
-  if (inApp && !asked) return `new session = call start_session right away with initiation "own_initiative", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; it shows the user a card to start it; here, say in one line that the session is ready to start.`
+  if (inApp && !asked) return `new session = call start_session right away with initiation "offer", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; ${OFFER_THEN}`
   if (inApp) return `new session = call start_session right away with initiation "user_asked", context "fresh", model "${MODELS[p.model]}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went.`
   return `new session = this client cannot start one, so give the user, in a bash code block, the command to run in a new terminal: claude --model ${MODELS[p.model]} --effort ${p.effort} "<the task from this message, with what it needs to know, in one line>", then stop here.`
 }
@@ -508,7 +533,7 @@ function switchNote(p: Pick, model: { from: Model } | null, effort: { now: Level
   ].filter(Boolean)
   const label = [model ? MODEL_NAMES[p.model] : '', effort ? NAMES[p.effort] : ''].filter(Boolean).join(' · ')
   const how = switchCall({ model: model ? p.model : undefined, effort: effort ? p.effort : undefined })
-  return `Turnout suggests ${parts.join(' and ')} for this prompt${p.why ? `, because: ${p.why}` : ''}. Before doing anything, ask the user with the AskUserQuestion tool (header "Turnout", the question "Switch?" with the reason in one sentence) with the options "Switch (${label})", "Keep as is", the recommended one first. Write the question and options in ${userLang(cfg)}. On Switch, ${how}, then handle the prompt; on Keep as is, handle the prompt normally.`
+  return `Turnout suggests ${parts.join(' and ')} for this prompt${p.why ? `, because: ${p.why}` : ''}. Before doing anything, ask the user with the AskUserQuestion tool${ASK_LOAD} (header "Turnout", the question "Switch?" with the reason in one sentence) with the options "Switch (${label})", "Keep as is", the recommended one first. Write the question and options in ${userLang(cfg)}. On Switch, ${how}, then handle the prompt; on Keep as is, handle the prompt normally.`
 }
 
 const statsPath = () => `${configDir}/mods-logs/turnout-stats.jsonl`
@@ -619,8 +644,8 @@ async function noteDecision($: EngineInterface, where: Decision['where'], to: De
   return ts
 }
 
-async function noteAsked($: EngineInterface, where: Where, p: Pick, now: Level | '') {
-  lastAsked = { ts: await noteDecision($, where, { model: p.model, effort: p.effort }, 'asked', now, p), where, model: p.model }
+async function noteAsked($: EngineInterface, where: Where, p: Pick, now: Level | '', outcome: 'asked' | 'applied' = 'asked') {
+  lastAsked = { ts: await noteDecision($, where, { model: p.model, effort: p.effort }, outcome, now, p), where, model: p.model }
 }
 
 // A subagent the router starts with no question (subagentSuggestions auto): applied, and remembered
@@ -644,8 +669,18 @@ async function noteAccept($: EngineInterface) {
 async function readStats($: EngineInterface) {
   try {
     return String(await $.fs.read(statsPath()))
-  } catch {
-    return ''
+  } catch (err) {
+    if (!(await $.fs.exists(statsPath()).catch(() => false))) return ''
+    // Over fs.read's 4 MiB (the log keeps up to 5 MB): Node streams it whole, process.run would cut it at 4 MiB.
+    try {
+      let text = ''
+      const cat = $.process.spawn({ argv: ['node', '-e', 'require("fs").createReadStream(process.argv[1]).pipe(process.stdout)', statsPath()] })
+      for await (const piece of cat) if (piece.stream === 'stdout') text += piece.text
+      return text
+    } catch (err2) {
+      await log($, 'stats', `${String(err)}; ${String(err2)}`)
+      return ''
+    }
   }
 }
 
@@ -713,8 +748,21 @@ async function takeHandoff($: EngineInterface) {
 // would have run anyway, so the two numbers are the range of the estimate.
 const noReworkLine = (b: Balance) => `Up to ${signed(b.usdNoRework)} if no follow-up was re-work${b.unlinkedSessions ? `. ${unlinkedNote(b)}` : ''}`
 
+// The chat's share once it is past newSessionAt and its cache lapsed, else 0.
+async function coldShare($: EngineInterface): Promise<number> {
+  try {
+    const ctx = (await $.session.usage()).context
+    const share = longShare({ tokens: ctx.tokens, window: await usableWindow($, ctx.window) }, cfg)
+    if (!share) return 0
+    const v = cacheView(await read($, CACHE), knownModel(seenModel || (await chatModel($))), await $.clock.now())
+    return v.state === 'cold' ? share : 0
+  } catch {
+    return 0
+  }
+}
+
 // Works out the prompt to send; the hook sends it, so a failure here never loses the prompt.
-async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptSubmitInput> {
+async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptSubmitInput | { drop: string }> {
   if (!enabled || e.command || e.isMeta) return e
   if (e.origin.kind !== 'composer' && e.origin.kind !== 'bridge') return e
   const text = typed(e.text)
@@ -724,6 +772,18 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   if (skipNext) {
     skipNext = false
     return e
+  }
+  // A long chat whose cache lapsed: held back before it enters, so the whole chat is not written to
+  // the cache again only to offer a new session. Put back in the box as typed, so nothing is lost; Enter
+  // then sends it here past the router (a leading "!" would start Claude Code's bash mode).
+  const cold = e.turnId || cfg.sessionSuggestions === 'off' ? 0 : await coldShare($)
+  if (cold) {
+    const kept = await $.prompt.fill({ text, mode: 'replace' }).then(() => true, async err => (await log($, 'cold', err), false))
+    if (kept) {
+      skipNext = true
+      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: send this in a new session, or press Enter to send it here`)
+      return { drop: 'cache expired in a long chat' }
+    }
   }
   lastPromptKey = promptKey(text)
   lastRedo = isRedo(text)
@@ -762,7 +822,8 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
       await noteRun($, p, now)
       return { ...e, text: `${e.text}\n\n[${runAgentNote(p, p.other.now)}]` }
     }
-    if (p.other) await noteAsked($, 'subagent', p, now)
+    // auto: no question, the agent picks, so it is logged as applied, not asked.
+    if (p.other) await noteAsked($, 'subagent', p, now, cfg.midChatModelDetection === 'auto' ? 'applied' : 'asked')
     if (p.other) return { ...e, text: `${e.text}\n\n[${(cfg.midChatModelDetection === 'auto' ? otherAutoNote : otherNote)(p, p.other.now, now)}]` }
     const changes: string[] = []
     let askModel: { from: Model } | null = null
@@ -777,7 +838,8 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
+      // max, the priciest, is never set unasked, also in auto.
+      if (cfg.effortDetection === 'ask' || p.effort === 'max') askEffort = { now }
       else {
         undoTo = now || 'medium'
         await applyLevel($, p.effort)
@@ -803,6 +865,8 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   const inApp = p.where === 'session' ? await canStartSession($) : true
   if (p.where === 'session' && p.long && cfg.sessionSuggestions === 'auto' && inApp) {
     lastAsked = { ts: await noteDecision($, 'session', { model: p.model, effort: p.effort }, 'applied', now, p), where: 'session', model: p.model }
+    // Seen even when Claude skips the note.
+    if (cfg.notifications === 'on') await $.ui.toast(`New session: ${MODEL_NAMES[p.model]} · ${NAMES[p.effort]}${p.why ? `, ${p.why}` : ''}`)
     return { ...e, text: `${e.text}\n\n[${autoSessionNote(p)}]` }
   }
   await noteAsked($, p.where, p, now)
@@ -1225,13 +1289,13 @@ export const register: Register = (on, options) => {
     // Before the classifier runs, so the reply's cost includes it.
     spendBase = await sessionUsd($)
     await openPaneUnasked($, true)
-    let out = e
+    let out: PromptSubmitInput | { drop: string } = e
     try {
       out = await decide($, e)
     } catch (err) {
       await log($, 'prompt.submit', err)
     }
-    return next(out)
+    return 'drop' in out ? out : next(out)
   })
 
   // Every main-chat request: note its level and model, and put the chosen level on it.
@@ -1283,6 +1347,7 @@ export const register: Register = (on, options) => {
   // against the main chat's model. Other subagents count at their own price.
   on('agent.spawn', async ($, e, next) => {
     const r = await next(e)
+    if ('agentId' in r && r.agentId && e.subagentType) agentTypes.set(r.agentId, e.subagentType)
     try {
       if (enabled && lastAsked?.where === 'subagent' && 'model' in r && knownModel(r.model) === lastAsked.model) {
         if (r.agentId) {
@@ -1298,6 +1363,23 @@ export const register: Register = (on, options) => {
       }
     } catch (err) {
       await log($, 'stats', err)
+    }
+    return r
+  })
+
+  // After each main-thread turn: a chat that crossed newSessionAt hears it before it compacts, also
+  // when no prompt comes to route (a long turn of a coordinator working on its own).
+  on('session.measure', async ($, e, next) => {
+    const r = await next(e)
+    try {
+      const share = enabled ? longShare({ tokens: e.context.tokens, window: await usableWindow($, e.context.window) }, cfg) : 0
+      if (!share) warnedAt = 0
+      else if (share >= warnedAt + 10 && cfg.notifications === 'on') {
+        warnedAt = share
+        await $.ui.toast(`Chat at ${share} % of context: the next prompt is offered a new session`)
+      }
+    } catch (err) {
+      await log($, 'measure', err)
     }
     return r
   })
@@ -1334,6 +1416,8 @@ export const register: Register = (on, options) => {
       const base = e.agentId ? (agent?.base ?? model) : baseline || model
       const requests = e.agentId ? (agentSteps.get(e.agentId) ?? 0) : 0
       if (e.agentId) agentSteps.delete(e.agentId)
+      const agentType = e.agentId ? agentTypes.get(e.agentId) : undefined
+      if (e.agentId) agentTypes.delete(e.agentId)
       // The router moved this chat to another model since the last turn (not the person's own switch).
       const switched = !e.agentId && switchedModel(lastTurnModel, model)
       if (!e.agentId && model) lastTurnModel = model
@@ -1356,7 +1440,7 @@ export const register: Register = (on, options) => {
         }
       }
       pending.push({
-        kind: 'turn', ts: await $.clock.now(), platform: 'claude-code', chat: chatId, ...(e.agentId ? { agentId: e.agentId } : {}), model, baseline: base, ...(usage ? { usage } : {}),
+        kind: 'turn', ts: await $.clock.now(), platform: 'claude-code', chat: chatId, ...(e.agentId ? { agentId: e.agentId } : {}), ...(agentType ? { agentType } : {}), model, baseline: base, ...(usage ? { usage } : {}),
         ...(typeof e.durationMs === 'number' ? { durationMs: e.durationMs } : {}),
         ...(manual ? { manual: true } : {}),
         ...(agent?.context && requests ? { mainContext: agent.context, requests } : {}),
@@ -1602,16 +1686,21 @@ export const register: Register = (on, options) => {
     const usdText = s ? (money(net) === 'none' ? '$0.00' : `${minus}${usd(Math.abs(net))}`) : ''
     // You saved: the work's cost without the router (everything on the compareWith model) less its cost with it.
     const against = c ? `running every prompt on ${compareLabel(c)}` : "keeping each chat's first model"
-    const withUsd = s ? s.actualUsd + s.classifierUsd : 0
+    // With router from the headline, so the two figures always subtract to it (re-work included).
+    const withUsd = s ? s.withoutUsd - net : 0
     // Too little data: no priced turn, or less than a cent of work, where both figures would read $0.00 and the percent is noise.
     const few = !!s && (s.pricedTurns === 0 || s.withoutUsd < 0.01)
     const down = !few && !!s && money(net) === 'down'
     const savedWord = few ? 'Not enough data yet' : down ? 'The router cost more' : 'You saved'
     const savedSub = (inLimit && !few ? 'of your weekly limit, ' : '') + (few ? 'Use the router for a few prompts and the saving shows here.' : `${down ? 'than' : 'compared with'} ${against}${netB ? `, after re-work${intervalText(netB) ? ` (${intervalText(netB)})` : ''}` : ''}`)
-    // Why it cost more: stronger picks outweighed the cheaper ones, or the classifier ate the saving.
-    const why = !down || !s ? null : s.actualUsd > s.withoutUsd
-      ? 'Stronger models cost more than the cheaper ones saved. Raising the bar for a stronger model in Model & effort lowers it.'
-      : 'The classifier cost more than routing saved. It pays off over longer tasks.'
+    // Why it cost more: the biggest of the headline's own losses (re-work, stronger picks, classifier).
+    const loss = netB ? (['rework', 'escalation', 'classifier'] as const).reduce((a, k) => (netB.parts[k] < netB.parts[a] ? k : a)) : null
+    const WHY = {
+      rework: 'Re-done prompts after cheaper picks that fell short cost more than routing saved.',
+      escalation: 'Stronger models cost more than the cheaper ones saved. Raising the bar for a stronger model in Model & effort lowers it.',
+      classifier: 'The classifier cost more than routing saved. It pays off over longer tasks.',
+    }
+    const why = !down || !s ? null : WHY[loss ?? (s.actualUsd > s.withoutUsd ? 'escalation' : 'classifier')]
     const savedText = s && inLimit ? `${minus}${pctWord(Math.abs(net) / perPct!)} %` : usdText
     const savedColor = money(net) === 'up' ? GREEN : MONEY_COLOR[money(net)] ?? TONES.idle[0]
     const savedPct = s && s.withoutUsd > 0 ? Math.round((Math.abs(net) / s.withoutUsd) * 100) : 0
@@ -1873,7 +1962,7 @@ export const register: Register = (on, options) => {
       { key: 'enabled', icon: 'route', name: 'Router', what: 'Picks the cheapest model and effort that can handle each prompt.', values: same(['on', 'off']), now: () => (enabled ? 'on' : 'off'), pick: v => setEnabled($, v === 'on') },
       opt('firstChatDetection', 'spark', 'Model for a new chat', 'On your first prompt, suggests a better model. Ask: you confirm. Auto: it just switches.'),
       opt('midChatModelDetection', 'swap', 'Model mid-chat', 'When a later prompt needs a different model, offers to switch or to hand it to a subagent.'),
-      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt. Auto: one level by itself, with a note (/router undo puts it back); two or more levels are asked. Ask: you confirm every change.'),
+      opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt. Auto: by itself, with a note (/router undo puts it back); only max is asked. Ask: you confirm every change.'),
       opt('subagentSuggestions', 'branch', 'Subagents', 'Sends a side task to a cheaper subagent instead of switching this chat.'),
       {
         key: 'newSessionAt',
@@ -1887,7 +1976,7 @@ export const register: Register = (on, options) => {
           await saveOption($, 'newSessionAt', v)
         },
       },
-      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: once the chat reaches the share, no question; Claude offers a session card you start with one click. An unrelated task is still asked. Off: never.'),
+      opt('sessionSuggestions', 'window', 'New session: ask or auto', 'Ask: you confirm the new session. Auto: once the chat reaches the share, no question; a card offers the new session (New session / Do it here), again only 10 points later. An unrelated task is still asked. Off: never.'),
       opt('notifications', 'bell', 'Notifications', 'Shows a short note when the router changes something.'),
     ]
     const more: Setting[] = [

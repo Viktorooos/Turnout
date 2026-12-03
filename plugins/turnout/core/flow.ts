@@ -2,14 +2,19 @@
 // to change, toast and record. Claude Code's semantics (hooks/register.tsx decide()) with time, tool
 // and model names passed in, so another host (OpenCode) can run the same flow.
 import type { Level } from '../types'
-import { DECIDE_OTHER, MODEL_NAMES, bigJump, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
+import { DECIDE_OTHER, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
 import type { Config, Model, Pick, Where } from './router.ts'
 import type { Accept, Decision } from './stats.ts'
 
 // The host's tool names and how it names models and efforts in the notes.
+// In the app AskUserQuestion is often deferred: without this, Claude takes it as missing and asks in text.
+export const ASK_LOAD = ' (load it with ToolSearch "select:AskUserQuestion" if it is not loaded; if it is not available, ask in one line with numbered options and wait)'
+
 export type Names = {
   switchTool: string
   askTool: string
+  /** After the ask tool's name: how to load it when the host defers it (Claude Code's ToolSearch). */
+  askLoad?: string
   sessionTool: string
   agentTool: string
   /** Shown to the person: "Haiku". */
@@ -31,6 +36,7 @@ export type Names = {
 export const CLAUDE_CODE_NAMES: Names = {
   switchTool: 'mcp__turnout__switch',
   askTool: 'AskUserQuestion',
+  askLoad: ASK_LOAD,
   sessionTool: 'start_session',
   agentTool: 'Agent',
   modelName: m => MODEL_NAMES[m],
@@ -70,7 +76,7 @@ function hereChoice(n: Ctx, name: string, p: Pick, now: Level | '', effort: bool
 }
 
 function askFirst(n: Ctx, options: string) {
-  return `ACTION FIRST, before any other step: call the ${n.names.askTool} tool (header "Turnout", the question "Where should this go?" with the reason in one sentence) with the options ${options}, the recommended one first, written in ${userLang(n.cfg)}. Do not answer or start the task until the user has picked one.`
+  return `ACTION FIRST, before any other step: call the ${n.names.askTool} tool${n.names.askLoad ?? ''} (header "Turnout", the question "Where should this go?" with the reason in one sentence) with the options ${options}, the recommended one first, written in ${userLang(n.cfg)}. Do not answer or start the task until the user has picked one.`
 }
 
 const label = (n: Ctx, p: Pick) => `${n.names.modelName(p.model)} · ${p.effort}`
@@ -78,11 +84,13 @@ const agentCall = (n: Ctx, p: Pick) => n.names.agentCall?.(p) ?? `call the ${n.n
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const because = (p: Pick) => (p.why ? `, because: ${p.why}` : '')
 
-// asked: the user picked "New session"; without that (the auto mode) the session is only proposed as a
-// card, so the tool is never told the user asked for what they did not.
+// asked: the user picked "New session"; without that (the auto mode) the session is offered as a card.
+// offer, not own_initiative: the app keeps own_initiative for work Claude noticed itself and turns a
+// task from the user's own message away from it, so that card never showed.
+export const OFFER_THEN = 'it asks the user "New session" or "Do it here" before anything starts; on "Do it here", handle the prompt here.'
 export function sessionThen(n: Ctx, p: Pick, inApp: boolean, asked = true) {
   if (n.names.sessionThen) return n.names.sessionThen(p, inApp, asked)
-  if (inApp && !asked) return `new session = call ${n.names.sessionTool} right away with initiation "own_initiative", context "fresh", model "${n.names.modelId(p.model)}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; it shows the user a card to start it; here, say in one line that the session is ready to start.`
+  if (inApp && !asked) return `new session = call ${n.names.sessionTool} right away with initiation "offer", context "fresh", model "${n.names.modelId(p.model)}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; ${OFFER_THEN}`
   if (inApp) return `new session = call ${n.names.sessionTool} right away with initiation "user_asked", context "fresh", model "${n.names.modelId(p.model)}", effort "${p.effort}", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went.`
   return `new session = this client cannot start one, so give the user, in a bash code block, the command to run in a new terminal: claude --model ${n.names.modelId(p.model)} --effort ${p.effort} "<the task from this message, with what it needs to know, in one line>", then stop here.`
 }
@@ -107,7 +115,7 @@ export function runAgentNote(n: Ctx, p: Pick, other?: Model) {
 }
 
 export function autoSessionNote(n: Ctx, p: Pick) {
-  return `Turnout: this chat is long${because(p)}, so run this prompt in a new session (${label(n, p)}) without asking. Then: ${sessionThen(n, p, true, false)}`
+  return `Turnout: this chat is long${because(p)}, so offer a new session (${label(n, p)}) for this prompt before any other step. Then: ${sessionThen(n, p, true, false)}`
 }
 
 export function otherNote(n: Ctx, p: Pick, from: Model, now: Level | '') {
@@ -120,7 +128,7 @@ export function otherAutoNote(n: Ctx, p: Pick, from: Model, now: Level | '') {
   const l = label(n, p)
   const here = hereChoice(n, 'Stay here', p, now, p.effort !== now)
   const stay = n.cfg.effortDetection === 'off' || p.effort === now ? 'handle the prompt normally.'
-    : n.cfg.effortDetection === 'ask' ? `ask the user only about the effort with the ${n.names.askTool} tool (header "Turnout", the question "Effort?" with the reason in one sentence) with the options ${here.options}, in ${userLang(n.cfg)}; ${here.then}`
+    : n.cfg.effortDetection === 'ask' ? `ask the user only about the effort with the ${n.names.askTool} tool${n.names.askLoad ?? ''} (header "Turnout", the question "Effort?" with the reason in one sentence) with the options ${here.options}, in ${userLang(n.cfg)}; ${here.then}`
     : `${switchCall(n, { effort: p.effort })}, then handle the prompt.`
   return `Turnout: this prompt belongs to this chat but fits ${l} better than this chat's ${n.names.modelName(from)}${because(p)}. This chat currently runs at effort ${now || 'unknown'}. Switching this chat's model would break its prompt cache, so never switch this chat's model for it. ${DECIDE_OTHER} Subagent = ${agentCall(n, p)}; it does not see this chat, so give it everything it needs from this chat in its prompt, and have it return only a short result. Here = ${stay} ${TOLD_OTHER}`
 }
@@ -132,7 +140,7 @@ export function switchNote(n: Ctx, p: Pick, model: { from: Model } | null, effor
   ].filter(Boolean)
   const l = [model ? n.names.modelName(p.model) : '', effort ? n.names.effortOf(p.effort) : ''].filter(Boolean).join(' · ')
   const how = switchCall(n, { model: model ? p.model : undefined, effort: effort ? p.effort : undefined })
-  return `Turnout suggests ${parts.join(' and ')} for this prompt${because(p)}. Before doing anything, ask the user with the ${n.names.askTool} tool (header "Turnout", the question "Switch?" with the reason in one sentence) with the options "Switch (${l})", "Keep as is", the recommended one first. Write the question and options in ${userLang(n.cfg)}. On Switch, ${how}, then handle the prompt; on Keep as is, handle the prompt normally.`
+  return `Turnout suggests ${parts.join(' and ')} for this prompt${because(p)}. Before doing anything, ask the user with the ${n.names.askTool} tool${n.names.askLoad ?? ''} (header "Turnout", the question "Switch?" with the reason in one sentence) with the options "Switch (${l})", "Keep as is", the recommended one first. Write the question and options in ${userLang(n.cfg)}. On Switch, ${how}, then handle the prompt; on Keep as is, handle the prompt normally.`
 }
 
 // What one routed prompt does. The host, in this order: applies `apply` (model, then effort), notes
@@ -169,7 +177,9 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
     // A prompt typed over a running turn belongs to that work: its model and effort stay.
     if (t.midTurn) return { apply: {}, toasts: [], decision: keep }
     if (p.other && cfg.midChatModelDetection === 'ask' && cfg.subagentSuggestions === 'auto') return run(runAgentNote(n, p, p.other.now))
-    if (p.other) return { note: (cfg.midChatModelDetection === 'auto' ? otherAutoNote : otherNote)(n, p, p.other.now, now), apply: {}, toasts: [], ...asked('subagent') }
+    // auto: no question, the agent picks, so the decision is applied (not asked), still tracked for its subagent.
+    if (p.other && cfg.midChatModelDetection === 'auto') return { note: otherAutoNote(n, p, p.other.now, now), apply: {}, toasts: [], decision: { where: 'subagent', to: { model: p.model, effort: p.effort }, outcome: 'applied', p }, asked: { where: 'subagent', model: p.model } }
+    if (p.other) return { note: otherNote(n, p, p.other.now, now), apply: {}, toasts: [], ...asked('subagent') }
     const apply: Step['apply'] = {}
     const changes: string[] = []
     let askModel: { from: Model } | null = null
@@ -184,7 +194,8 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
       }
     }
     if (p.effort !== now && cfg.effortDetection !== 'off') {
-      if (cfg.effortDetection === 'ask' || bigJump(now, p.effort)) askEffort = { now }
+      // max, the priciest, is never set unasked, also in auto.
+      if (cfg.effortDetection === 'ask' || p.effort === 'max') askEffort = { now }
       else {
         apply.effort = p.effort
         changes.push(`Effort: ${names.effortOf(p.effort)}${now ? ` (was ${names.effortOf(now)})` : ''}`)
@@ -197,7 +208,8 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
   }
   if (p.where === 'subagent' && cfg.subagentSuggestions === 'auto') return run(runAgentNote(n, p))
   if (p.where === 'session' && p.long && cfg.sessionSuggestions === 'auto' && t.inApp) {
-    return { note: autoSessionNote(n, p), apply: {}, toasts: [], decision: { where: 'session', to: { model: p.model, effort: p.effort }, outcome: 'applied', p }, asked: { where: 'session', model: p.model } }
+    const toast = `New session: ${names.modelName(p.model)} · ${names.effortOf(p.effort)}${p.why ? `, ${p.why}` : ''}`
+    return { note: autoSessionNote(n, p), apply: {}, toasts: cfg.notifications === 'on' ? [toast] : [], decision: { where: 'session', to: { model: p.model, effort: p.effort }, outcome: 'applied', p }, asked: { where: 'session', model: p.model } }
   }
   return { note: askNote(n, p, now, t.midTurn, p.where !== 'session' || t.inApp), apply: {}, toasts: [], ...asked(p.where) }
 }

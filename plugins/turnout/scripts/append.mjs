@@ -1,7 +1,7 @@
 // Turnout: appends lines to a log shared by parallel sessions, without losing any.
 // The mod's $.fs can only rewrite a whole file, so two sessions writing at once dropped each other's
 // records. Here every write is an append under a lock (a directory, created atomically), and the
-// rare trim (stats: 90 days / 5 MB; tail: the last 20 kB) goes through a temp file and a rename.
+// rare trim (stats: older than 8 days rolled up into days, 90 days / 5 MB; tail: the last 20 kB) goes through a temp file and a rename.
 // Usage: node append.mjs <file> <stats|tail>, the lines on stdin. Exit 0 once the lines are in.
 import { realpathSync } from 'node:fs'
 import { open, appendFile, mkdir, readFile, rename, rmdir, stat, writeFile } from 'node:fs/promises'
@@ -37,12 +37,12 @@ async function replace(path, text) {
   await rename(tmp, path)
 }
 
-async function firstLine(path) {
+// The first raw line (rolled-up days skipped; 90 of them fit the head read).
+async function firstLine(path, firstRaw) {
   const f = await open(path, 'r')
   try {
-    const { buffer, bytesRead } = await f.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0)
-    const head = buffer.subarray(0, bytesRead).toString('utf8')
-    return head.slice(0, head.indexOf('\n') + 1 || undefined).trim()
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(512 * 1024), 0, 512 * 1024, 0)
+    return firstRaw(buffer.subarray(0, bytesRead).toString('utf8')).trim()
   } finally {
     await f.close()
   }
@@ -54,8 +54,8 @@ async function trim(path, mode, now, core) {
     if (size > 2 * TAIL) await replace(path, (await readFile(path, 'utf8')).slice(-TAIL))
     return
   }
-  const { needsRotate, rotate, MAX_BYTES } = core
-  if (!needsRotate(await firstLine(path), size, now)) return
+  const { needsRotate, rotate, firstRaw, MAX_BYTES } = core
+  if (!needsRotate(await firstLine(path, firstRaw), size, now)) return
   // Down to 80 % of the limit, so it does not rotate on every write.
   await replace(path, rotate(await readFile(path, 'utf8'), now, MAX_BYTES * 0.8))
 }

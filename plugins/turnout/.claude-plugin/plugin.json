@@ -1,6 +1,6 @@
 {
   "name": "turnout",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Before each prompt, picks where it belongs (this chat, a subagent or a new session), which model and which effort, and offers it",
   "author": { "name": "Viktor Kadeřábek" },
   "license": "MIT",
@@ -34,7 +34,7 @@
     "effortDetection": {
       "type": "string",
       "title": "Effort detection",
-      "description": "The effort for a prompt that stays in this chat. auto (default): the router sets a one-level change by itself and shows a toast (/router undo puts it back); a jump of two or more levels is asked first. ask: Claude asks you before every change. off: the router never touches the effort. Replaces effortMode.",
+      "description": "The effort for a prompt that stays in this chat. auto (default): the router sets any change by itself and shows a toast (/router undo puts it back); only max is asked first. ask: Claude asks you before every change. off: the router never touches the effort. Replaces effortMode.",
       "default": "auto",
       "options": ["auto", "ask", "off"]
     },

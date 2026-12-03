@@ -17,7 +17,7 @@ const MOD_ROWS = ['effortDetection', 'firstChatDetection', 'midChatModelDetectio
   .map(k => ({ key: `turnout.${k}`, label: k, kind: 'choice', value: '', options: [], provider: { plugin: 'turnout', tier: 'user' }, isLocked: false }))
 
 // The engine beneath the plugin, as far as the pane needs it.
-function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens: number; window?: number }; log?: string; rows?: any[]; settings?: string; settingsReads?: string[]; cost?: number } = {}): Seen {
+function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens: number; window?: number }; log?: string; rows?: any[]; settings?: string; settingsReads?: string[]; cost?: number; bigLog?: boolean } = {}): Seen {
   const seen: Seen = { writes: new Map(), sets: [], store: new Map(), opened: [], sent: [], redraws: 0, state: new Map(), statsReads: 0, blits: [], blitDeny: '' }
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('command.register', (_: unknown, e: any) => ({ value: { command: e.name } }))
@@ -61,10 +61,12 @@ function engine(on: any, opts: { reply?: string; now?: number; usage?: { tokens:
     seen.store.set(e.key, e.value)
     return { value: undefined }
   })
-  on('fs.exists', () => ({ value: false }))
+  // bigLog: the stats log is there but over fs.read's 4 MiB, so only a streamed child reads it.
+  on('fs.exists', (_: unknown, e: any) => ({ value: !!opts.bigLog && String(e.path).endsWith('turnout-stats.jsonl') }))
   on('fs.read', (_: unknown, e: any) => {
     const path = String(e.path)
     if (path.endsWith('turnout-stats.jsonl')) seen.statsReads++
+    if (opts.bigLog && path.endsWith('turnout-stats.jsonl')) return { deny: 'over 4 MiB' }
     if (seen.writes.has(path)) return { value: seen.writes.get(path) }
     // settingsReads: what each read of settings.json gives in turn (another writer between them).
     if (path.endsWith('.claude/settings.json') && opts.settingsReads?.length) return { value: opts.settingsReads.length > 1 ? opts.settingsReads.shift() : opts.settingsReads[0] }
@@ -586,6 +588,24 @@ test('You saved with too little data says so instead of a figure', async ($: any
   }
 })
 
+test('a stats log over 4 MiB still shows the saving: it is streamed, not reported as too little data', async ($: any, on: any) => {
+  const now = 20 * 86_400_000 + 12 * HOUR
+  const log = [TURN(now - HOUR), TURN(now - 3 * 86_400_000)].join('\n')
+  engine(on, { now, bigLog: true })
+  on('process.spawn', async function* (_: unknown, e: any) {
+    if (!String(e.argv?.at(-1)).endsWith('turnout-stats.jsonl')) return { value: { code: 0, signal: null } }
+    // In two pieces, the cut inside a line, as a pipe hands it over.
+    yield { stream: 'stdout', text: log.slice(0, 50) }
+    yield { stream: 'stdout', text: log.slice(50) }
+    return { value: { code: 0, signal: null } }
+  })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const texts = await textsOf(ui)
+  expect(texts).toMatch(/You saved\n/)
+  expect(texts).not.toMatch(/Not enough data yet/)
+})
+
 test('a negative balance says the router cost more, never You saved', async ($: any, on: any) => {
   const now = 20 * 86_400_000 + 12 * HOUR
   const FABLE = JSON.stringify({ kind: 'turn', ts: now - HOUR, platform: 'claude-code', chat: 'c', model: 'claude-fable-5-1', baseline: 'claude-opus-5-5', usage: { input: 100_000, output: 2_000, cacheRead: 0, cacheWrite: 0 } })
@@ -891,5 +911,25 @@ test('You saved shows the net saving after re-work once a task was routed', asyn
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const texts = await textsOf(ui)
   expect(texts).toMatch(/You saved\n\$2\.93\ncompared with keeping each chat's first model, after re-work \(95 %: /)
+  await ui.unmount()
+})
+
+// The headline is after re-work: the two figures under it must count the re-work too, or a cheaper
+// "With router" sits under "The router cost more".
+test('Without and With router add up to the headline after re-work', async ($: any, on: any) => {
+  const now = 20 * 86_400_000 + 12 * HOUR
+  const redo = [
+    JSON.stringify({ kind: 'decision', ts: now - HOUR + 2, platform: 'claude-code', chat: 'r', where: 'keep', from: { model: 'haiku', effort: 'low' }, to: { model: 'haiku', effort: 'low' }, outcome: 'applied', follows: 'continues', redo: true }),
+    JSON.stringify({ kind: 'turn', ts: now - HOUR + 3, platform: 'claude-code', chat: 'r', model: 'haiku', baseline: 'opus', usage: { input: 10, output: 150_000 }, usd: 0.5, durationMs: 60_000 }),
+  ]
+  engine(on, { now, log: [taskLog(now), ...redo].join('\n') })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const texts = await textsOf(ui)
+  const head = /(?:You saved|The router cost more)\n(−?)\$(\d+\.\d\d)/.exec(texts)
+  expect(head).not.toBeNull()
+  const net = Number(head![2]) * (head![1] ? -1 : 1)
+  const [, without, withRouter] = /Without router\n\$(\d+\.\d\d)\nWith router[^\n]*\n\$(\d+\.\d\d)/.exec(texts) ?? []
+  expect((Number(without) - Number(withRouter)).toFixed(2)).toBe(net.toFixed(2))
   await ui.unmount()
 })

@@ -40,6 +40,7 @@ export type Turn = {
   platform: string
   chat: string
   agentId?: string
+  agentType?: string
   model: string
   baseline: string
   usage?: Usage
@@ -76,7 +77,12 @@ export type Turn = {
 // `outcome: 'declined'`: the person was asked and kept their setting instead.
 export type Accept = { kind: 'accept'; ts: number; platform: string; chat: string; decision: number; outcome?: 'declined' }
 
-export type Entry = Decision | Turn | Accept
+// One local day's records folded into one line (rollup), once they are older than RAW_DAYS: its
+// summary (priced against each turn's own baseline) and its tasks' balance, so the pane sums dozens
+// of lines instead of thousands. `ts` is the day's local midnight.
+export type Day = { kind: 'day'; ts: number; summary: Summary; balance: Tally }
+
+export type Entry = Decision | Turn | Accept | Day
 
 export type Summary = {
   prompts: number
@@ -471,15 +477,56 @@ export type Balance = {
 // without the router (the token re-pricing above), minus what they cost and the classifier. A task's
 // re-done turns after a failure (reworkTurns) count as lost, by the failure's weight: a good answer
 // would have spared them, so their price without the router comes off too. usdNoRework leaves them in.
-// `since`: only tasks that started then or later count.
+// What balance() adds up before its intervals: summed over raw records and the days rolled up.
+type Row = { tasks: number; usd: number; rework: number; ms: number; timed: number }
+export type Tally = Pick<Balance, 'routed' | 'usdNoRework' | 'unlinkedSessions' | 'parts'> & {
+  fails: number
+  /** Each task's share of usd, for the bootstrap. */
+  tasks: number[]
+  rows: { [model: string]: Row }
+}
+
+const emptyTally = (): Tally => ({ routed: 0, usdNoRework: 0, unlinkedSessions: 0, parts: { cheaper: 0, escalation: 0, rework: 0, classifier: 0 }, fails: 0, tasks: [], rows: {} })
+
+function addTally(a: Tally, b: Tally) {
+  a.routed += b.routed
+  a.usdNoRework += b.usdNoRework
+  a.unlinkedSessions += b.unlinkedSessions
+  a.fails += b.fails
+  for (const k of ['cheaper', 'escalation', 'rework', 'classifier'] as const) a.parts[k] += b.parts[k]
+  a.tasks.push(...b.tasks)
+  for (const [m, r] of Object.entries(b.rows)) {
+    const x = (a.rows[m] ??= { tasks: 0, usd: 0, rework: 0, ms: 0, timed: 0 })
+    for (const k of ['tasks', 'usd', 'rework', 'ms', 'timed'] as const) x[k] += r[k]
+  }
+}
+
+// `since`: only tasks that started then or later count; rolled-up days by their own day.
 export function balance(records: readonly Entry[], since = -Infinity, until = Infinity): Balance {
+  const t = tally(records, since, until)
+  for (const r of records) if (r.kind === 'day' && r.ts >= since && r.ts < until) addTally(t, r.balance)
+  const p = t.parts
+  const out: Balance = { routed: t.routed, usd: p.cheaper + p.escalation + p.rework + p.classifier, usdNoRework: t.usdNoRework + p.classifier, unlinkedSessions: t.unlinkedSessions, parts: p, interval: null, accuracy: null, byModel: [] }
+  if (out.routed) {
+    out.interval = bootstrap(t.tasks)
+    const w = wilson(out.routed - t.fails, out.routed)
+    out.accuracy = { pct: (1 - t.fails / out.routed) * 100, low: w.low * 100, high: w.high * 100 }
+  }
+  out.byModel = Object.entries(t.rows).map(([model, r]) => ({
+    model, tasks: r.tasks,
+    usdPerTask: r.tasks ? r.usd / r.tasks : 0,
+    reworkPct: r.tasks ? (r.rework / r.tasks) * 100 : 0,
+    minutesPerTask: r.timed ? r.ms / r.timed / 60_000 : null,
+  }))
+  return out
+}
+
+function tally(records: readonly Entry[], since: number, until: number): Tally {
   const taken = takenSet(records)
   const changed = (d: Decision) => routedDecision(d) || (d.outcome === 'asked' && taken.has(takenKey(d.chat, d.ts)))
-  const out: Balance = { routed: 0, usd: 0, usdNoRework: 0, unlinkedSessions: 0, parts: { cheaper: 0, escalation: 0, rework: 0, classifier: 0 }, interval: null, accuracy: null, byModel: [] }
-  // Each task's share of usd, for the bootstrap.
-  const tasks: number[] = []
-  const rows = new Map<string, { tasks: number; usd: number; rework: number; ms: number; timed: number }>()
-  const row = (m: string) => rows.get(m) ?? (rows.set(m, { tasks: 0, usd: 0, rework: 0, ms: 0, timed: 0 }), rows.get(m)!)
+  const out = emptyTally()
+  const tasks = out.tasks
+  const row = (m: string) => (out.rows[m] ??= { tasks: 0, usd: 0, rework: 0, ms: 0, timed: 0 })
   let fails = 0
   // Turns of sessions the router started, by the decision that started them.
   const spawned = new Map<string, Turn[]>()
@@ -531,20 +578,7 @@ export function balance(records: readonly Entry[], since = -Infinity, until = In
       r.timed++
     }
   }
-  const p = out.parts
-  out.usd = p.cheaper + p.escalation + p.rework + p.classifier
-  out.usdNoRework += p.classifier
-  if (out.routed) {
-    out.interval = bootstrap(tasks)
-    const w = wilson(out.routed - fails, out.routed)
-    out.accuracy = { pct: (1 - fails / out.routed) * 100, low: w.low * 100, high: w.high * 100 }
-  }
-  out.byModel = [...rows].map(([model, r]) => ({
-    model, tasks: r.tasks,
-    usdPerTask: r.tasks ? r.usd / r.tasks : 0,
-    reworkPct: r.tasks ? (r.rework / r.tasks) * 100 : 0,
-    minutesPerTask: r.timed ? r.ms / r.timed / 60_000 : null,
-  }))
+  out.fails = fails
   return out
 }
 
@@ -590,6 +624,18 @@ function add(s: Summary, r: Entry, taken: Set<string>, c: Compare) {
     addDecision(s, r, taken.has(takenKey(r.chat, r.ts)))
     s.classifierUsd += classifierUsd(r)
   } else if (r.kind === 'accept' && r.outcome === 'declined') s.declined++
+  else if (r.kind === 'day') addDay(s, r.summary)
+}
+
+// The summed fields of a Summary; the rest finish() derives.
+const SUMMED = ['prompts', 'modelChanges', 'effortDown', 'effortUp', 'subagents', 'sessions', 'asked', 'declined', 'actualUsd', 'withoutUsd', 'savedUsd', 'extraUsd', 'classifierUsd', 'referenceUsd', 'pricedTurns', 'unknownTurns', 'unpricedTurns', 'offloadTokens'] as const
+
+function addDay(s: Summary, d: Summary) {
+  for (const k of SUMMED) s[k] += d[k] ?? 0
+  for (const [m, u] of Object.entries(d.tokens ?? {})) {
+    const sum = (s.tokens[m] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+    for (const k of ['input', 'output', 'cacheRead', 'cacheWrite'] as const) sum[k] += u[k] ?? 0
+  }
 }
 
 function startOfDay(ts: number) {
@@ -693,7 +739,7 @@ export function parseLog(text: string): Entry[] {
     if (!line.trim()) continue
     try {
       const r = JSON.parse(line)
-      if (r && (r.kind === 'turn' || r.kind === 'decision' || r.kind === 'accept') && typeof r.ts === 'number') out.push(r)
+      if (r && (r.kind === 'turn' || r.kind === 'decision' || r.kind === 'accept' || r.kind === 'day') && typeof r.ts === 'number') out.push(r)
     } catch {}
   }
   return out
@@ -702,9 +748,44 @@ export function parseLog(text: string): Entry[] {
 export const KEEP_DAYS = 90
 export const MAX_BYTES = 5_000_000
 
-// The log trimmed for writing: no lines older than KEEP_DAYS, none broken, the oldest dropped over maxBytes.
+// Raw records are kept this many local days back (the pane's 7 days and today exact); older ones
+// fold into one Day line per day.
+export const RAW_DAYS = 8
+
+// Records before the local midnight RAW_DAYS ago folded into one Day per day, oldest first; days
+// already folded stay. shortcut: a day is priced against each turn's own baseline, so a compareWith
+// other than "first" reprices only raw days; and a task that runs over the cut is split at it.
+export function rollup(records: readonly Entry[], now: number): Entry[] {
+  const cut = startOfDay(now - RAW_DAYS * DAY + 12 * 3_600_000)
+  const old = records.filter(r => r.kind !== 'day' && r.ts < cut)
+  if (!old.length) return [...records]
+  const days = new Map<number, Day>()
+  for (const r of records) if (r.kind === 'day') days.set(r.ts, r)
+  const taken = takenSet(old)
+  for (const r of old) {
+    const ts = startOfDay(r.ts)
+    if (!days.has(ts)) days.set(ts, { kind: 'day', ts, summary: empty(), balance: emptyTally() })
+    add(days.get(ts)!.summary, r, taken, null)
+  }
+  for (const ts of new Set(old.map(r => startOfDay(r.ts)))) {
+    const d = days.get(ts)!
+    addTally(d.balance, tally(old, ts, startOfDay(ts + DAY + 12 * 3_600_000)))
+    d.balance.tasks = d.balance.tasks.map(n => Math.round(n * 1e6) / 1e6)
+  }
+  const recent = records.filter(r => r.kind !== 'day' && r.ts >= cut)
+  return [...[...days.values()].sort((a, b) => a.ts - b.ts), ...recent]
+}
+
+// The first line that is not a rolled-up day: what says whether the log needs rotating.
+export function firstRaw(head: string): string {
+  return head.split('\n').find(l => l.trim() && !l.startsWith('{"kind":"day"')) ?? ''
+}
+
+// The log trimmed for writing: raw records past RAW_DAYS rolled up into days, no lines older than
+// KEEP_DAYS, none broken, the oldest dropped over maxBytes.
 export function rotate(text: string, now: number, maxBytes = MAX_BYTES): string {
-  const lines = text.split('\n').filter(l => {
+  const rolled = rollup(parseLog(text), now).map(r => JSON.stringify(r))
+  const lines = rolled.filter(l => {
     try {
       const ts = JSON.parse(l)?.ts
       return typeof ts === 'number' && ts >= now - KEEP_DAYS * DAY
@@ -717,12 +798,12 @@ export function rotate(text: string, now: number, maxBytes = MAX_BYTES): string 
   return lines.length ? `${lines.join('\n')}\n` : ''
 }
 
-// The log needs rotating: past maxBytes, or its first (oldest) line older than KEEP_DAYS.
+// The log needs rotating: past maxBytes, or its first (oldest) raw line due for rollup (firstRaw).
 export function needsRotate(firstLine: string, size: number, now: number, maxBytes = MAX_BYTES): boolean {
   if (size > maxBytes) return true
   try {
     const ts = JSON.parse(firstLine)?.ts
-    return typeof ts !== 'number' || ts < now - KEEP_DAYS * DAY
+    return typeof ts !== 'number' || ts < startOfDay(now - RAW_DAYS * DAY + 12 * 3_600_000)
   } catch {
     return firstLine.trim() !== ''
   }
