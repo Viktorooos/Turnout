@@ -6,7 +6,7 @@
 
 **Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
 
-![version](https://img.shields.io/badge/version-1.1.0-blue?style=flat-square)
+![version](https://img.shields.io/badge/version-1.2.0-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-mod-d97757?style=flat-square)
 ![OpenCode](https://img.shields.io/badge/OpenCode-experimental-4b5563?style=flat-square)

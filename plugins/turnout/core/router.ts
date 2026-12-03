@@ -388,7 +388,13 @@ export function toConfig(options: Record<string, unknown>): Config {
 export function allowed(p: Pick, cfg: Config): Pick {
   if (p.where === 'subagent' && cfg.subagentSuggestions === 'off') return { ...p, where: 'here' }
   if (p.where === 'session' && cfg.sessionSuggestions === 'off') return { ...p, where: 'here' }
-  return p
+  return sessionFloor(p)
+}
+
+// A new session starts cold and carries the whole task, so it never starts on Haiku: users turned
+// down Haiku sessions far more often than Sonnet or Opus ones.
+export function sessionFloor(p: Pick): Pick {
+  return p.where === 'session' && p.model === 'haiku' ? { ...p, model: 'sonnet' } : p
 }
 
 // The context window when the platform does not tell it.
@@ -412,7 +418,7 @@ export function preferSession(p: Pick, c: { tokens: number | undefined; window?:
   const share = longShare(c, cfg)
   if (p.where !== 'here' || !share) return p
   const note = p.note || `chat at ${share}% of context`
-  return { ...p, where: 'session', long: true, why: p.why ? `${p.why}, ${note}` : note }
+  return sessionFloor({ ...p, where: 'session', long: true, why: p.why ? `${p.why}, ${note}` : note })
 }
 
 // The chat's share of its model's context window in whole percent once it reaches newSessionAt, else 0.

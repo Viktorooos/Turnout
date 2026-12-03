@@ -40,6 +40,7 @@ export type Turn = {
   platform: string
   chat: string
   agentId?: string
+  agentType?: string
   model: string
   baseline: string
   usage?: Usage

@@ -177,7 +177,9 @@ export function route(n: Ctx, t: { p: Pick | null; now: Level | ''; from: string
     // A prompt typed over a running turn belongs to that work: its model and effort stay.
     if (t.midTurn) return { apply: {}, toasts: [], decision: keep }
     if (p.other && cfg.midChatModelDetection === 'ask' && cfg.subagentSuggestions === 'auto') return run(runAgentNote(n, p, p.other.now))
-    if (p.other) return { note: (cfg.midChatModelDetection === 'auto' ? otherAutoNote : otherNote)(n, p, p.other.now, now), apply: {}, toasts: [], ...asked('subagent') }
+    // auto: no question, the agent picks, so the decision is applied (not asked), still tracked for its subagent.
+    if (p.other && cfg.midChatModelDetection === 'auto') return { note: otherAutoNote(n, p, p.other.now, now), apply: {}, toasts: [], decision: { where: 'subagent', to: { model: p.model, effort: p.effort }, outcome: 'applied', p }, asked: { where: 'subagent', model: p.model } }
+    if (p.other) return { note: otherNote(n, p, p.other.now, now), apply: {}, toasts: [], ...asked('subagent') }
     const apply: Step['apply'] = {}
     const changes: string[] = []
     let askModel: { from: Model } | null = null

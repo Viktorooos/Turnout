@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
+import { bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, allowed, sessionFloor, toConfig, SWITCHES } from '../core/router.ts'
 
 // Canned classifier replies; nothing here calls a real model.
 const PICK = {
@@ -817,6 +817,16 @@ test('midChatModelDetection auto: no question, the agent decides between the sub
   expect(seen.sets).toEqual([])
 })
 
+test('midChatModelDetection auto: the decision is logged as applied, since nothing is asked', saved({ midChatModelDetection: 'auto', effortDetection: 'auto' }), async ($: any, on: any) => {
+  const seen = engine(on, OTHER.lower, { rows: [MODEL_ROW], files: FULL({ midChatModelDetection: 'auto', effortDetection: 'auto' }) })
+  on('turn.complete', () => ({ text: '', usage: { input_tokens: 1, output_tokens: 1, model: 'claude-opus-5-5' } }))
+  await start($)
+  await submit($, 'rename the keys we just found')
+  await $.turn.complete(TURN_DONE)
+  const d = statsLines(seen).find((x: any) => x.kind === 'decision')
+  expect(d).toMatchObject({ where: 'subagent', outcome: 'applied' })
+})
+
 test('midChatModelDetection auto with effortDetection ask: only the effort is asked, and only when staying here', saved({ midChatModelDetection: 'auto', effortDetection: 'ask' }), async ($: any, on: any) => {
   const seen = engine(on, OTHER.lower, { rows: [MODEL_ROW], files: FULL({ midChatModelDetection: 'auto' }) })
   await start($)
@@ -1044,7 +1054,7 @@ test('stats: a subagent the user took is an accepted offer, priced against the m
   const [d, a, t] = statsLines(seen)
   expect(d).toMatchObject({ kind: 'decision', where: 'subagent', outcome: 'asked', to: { model: 'haiku', effort: 'low' } })
   expect(a).toMatchObject({ kind: 'accept', decision: d.ts, chat: d.chat })
-  expect(t).toMatchObject({ kind: 'turn', agentId: 'a1', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5' })
+  expect(t).toMatchObject({ kind: 'turn', agentId: 'a1', agentType: 'general-purpose', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5' })
 })
 
 test("stats: a routed subagent notes the main chat's context and its requests", async ($: any, on: any) => {
@@ -1256,6 +1266,18 @@ test('the classifier is asked whether the prompt starts new work', () => {
   // An older reply without the field counts as continue, so it never moves anything.
   expect(parsePick(PICK.here)?.work).toBe('continue')
   expect(parsePick('{"where": "here", "model": "opus", "effort": "low", "work": "maybe", "why": "x"}')?.work).toBe('continue')
+})
+
+test('a new session never starts on Haiku: the classifier pick and a long chat both go to Sonnet', () => {
+  const cfg = toConfig({})
+  const pick = (json: string) => parsePick(json)!
+  expect(allowed(pick('{"where": "session", "model": "haiku", "effort": "low", "why": "x"}'), cfg).model).toBe('sonnet')
+  expect(allowed(pick('{"where": "session", "model": "opus", "effort": "high", "why": "x"}'), cfg).model).toBe('opus')
+  expect(allowed(pick('{"where": "subagent", "model": "haiku", "effort": "low", "why": "x"}'), cfg).model).toBe('haiku')
+  expect(allowed(pick('{"where": "here", "model": "haiku", "effort": "low", "why": "x"}'), cfg).model).toBe('haiku')
+  const long = preferSession(pick('{"where": "here", "model": "haiku", "effort": "low", "work": "new", "why": "x"}'), { tokens: 180_000, window: 200_000 }, cfg)
+  expect([long.where, long.model]).toEqual(['session', 'sonnet'])
+  expect(sessionFloor(pick('{"where": "session", "model": "sonnet", "effort": "low", "why": "x"}')).model).toBe('sonnet')
 })
 
 test('preferSession: new work at the threshold share of the window goes to a session', () => {

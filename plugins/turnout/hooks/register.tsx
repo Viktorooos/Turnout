@@ -115,6 +115,8 @@ let lastAsked: { ts: number; where: Where; model: Model } | null = null
 const routedAgents = new Map<string, { base: string; context: number }>()
 // Requests (turn steps) each routed subagent made, for what it spared the main chat.
 const agentSteps = new Map<string, number>()
+// The subagent type (general-purpose, Plan, Explore…) each spawned agent was started as; logged on its turns.
+const agentTypes = new Map<string, string>()
 // The model of the main chat's last finished turn, to tell a turn the router switched models on.
 let lastTurnModel = ''
 // The person moved the picker above the model or effort the router set, since the last main-chat turn.
@@ -642,8 +644,8 @@ async function noteDecision($: EngineInterface, where: Decision['where'], to: De
   return ts
 }
 
-async function noteAsked($: EngineInterface, where: Where, p: Pick, now: Level | '') {
-  lastAsked = { ts: await noteDecision($, where, { model: p.model, effort: p.effort }, 'asked', now, p), where, model: p.model }
+async function noteAsked($: EngineInterface, where: Where, p: Pick, now: Level | '', outcome: 'asked' | 'applied' = 'asked') {
+  lastAsked = { ts: await noteDecision($, where, { model: p.model, effort: p.effort }, outcome, now, p), where, model: p.model }
 }
 
 // A subagent the router starts with no question (subagentSuggestions auto): applied, and remembered
@@ -820,7 +822,8 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
       await noteRun($, p, now)
       return { ...e, text: `${e.text}\n\n[${runAgentNote(p, p.other.now)}]` }
     }
-    if (p.other) await noteAsked($, 'subagent', p, now)
+    // auto: no question, the agent picks, so it is logged as applied, not asked.
+    if (p.other) await noteAsked($, 'subagent', p, now, cfg.midChatModelDetection === 'auto' ? 'applied' : 'asked')
     if (p.other) return { ...e, text: `${e.text}\n\n[${(cfg.midChatModelDetection === 'auto' ? otherAutoNote : otherNote)(p, p.other.now, now)}]` }
     const changes: string[] = []
     let askModel: { from: Model } | null = null
@@ -1344,6 +1347,7 @@ export const register: Register = (on, options) => {
   // against the main chat's model. Other subagents count at their own price.
   on('agent.spawn', async ($, e, next) => {
     const r = await next(e)
+    if ('agentId' in r && r.agentId && e.subagentType) agentTypes.set(r.agentId, e.subagentType)
     try {
       if (enabled && lastAsked?.where === 'subagent' && 'model' in r && knownModel(r.model) === lastAsked.model) {
         if (r.agentId) {
@@ -1412,6 +1416,8 @@ export const register: Register = (on, options) => {
       const base = e.agentId ? (agent?.base ?? model) : baseline || model
       const requests = e.agentId ? (agentSteps.get(e.agentId) ?? 0) : 0
       if (e.agentId) agentSteps.delete(e.agentId)
+      const agentType = e.agentId ? agentTypes.get(e.agentId) : undefined
+      if (e.agentId) agentTypes.delete(e.agentId)
       // The router moved this chat to another model since the last turn (not the person's own switch).
       const switched = !e.agentId && switchedModel(lastTurnModel, model)
       if (!e.agentId && model) lastTurnModel = model
@@ -1434,7 +1440,7 @@ export const register: Register = (on, options) => {
         }
       }
       pending.push({
-        kind: 'turn', ts: await $.clock.now(), platform: 'claude-code', chat: chatId, ...(e.agentId ? { agentId: e.agentId } : {}), model, baseline: base, ...(usage ? { usage } : {}),
+        kind: 'turn', ts: await $.clock.now(), platform: 'claude-code', chat: chatId, ...(e.agentId ? { agentId: e.agentId } : {}), ...(agentType ? { agentType } : {}), model, baseline: base, ...(usage ? { usage } : {}),
         ...(typeof e.durationMs === 'number' ? { durationMs: e.durationMs } : {}),
         ...(manual ? { manual: true } : {}),
         ...(agent?.context && requests ? { mainContext: agent.context, requests } : {}),
