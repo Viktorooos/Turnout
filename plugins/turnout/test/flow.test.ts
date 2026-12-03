@@ -1,7 +1,7 @@
 // core/flow.ts against the golden snapshots of Claude Code: the same cases as golden.test.tsx, run
 // through the engine-free flow, must give the very notes, toasts, config writes and stats records.
 import { expect, test } from 'claude-code/testing'
-import { CLAUDE_CODE_NAMES, acceptRecord, autoSessionNote, sessionThen, decisionRecord, declinedAtEnd, finalizePick, isRouterQuestion, route, spawnAccepts } from '../core/flow.ts'
+import { CLAUDE_CODE_NAMES, acceptRecord, askNote, autoSessionNote, sessionThen, decisionRecord, declinedAtEnd, finalizePick, isRouterQuestion, route, spawnAccepts } from '../core/flow.ts'
 import type { Ctx, Step } from '../core/flow.ts'
 import { ALL_MODELS, BASE_MODELS, compactWindow, knownModel, parsePick, promptKey, quickReply, toConfig } from '../core/router.ts'
 import log from './golden/log.ts'
@@ -111,21 +111,31 @@ test('flow: the declined record and the router question', () => {
   expect(acceptRecord({ ts: 2, platform: 'claude-code', chat: 'c', decision: 1, declined: true })).toEqual({ kind: 'accept', ts: 2, platform: 'claude-code', chat: 'c', decision: 1, outcome: 'declined' })
 })
 
-test('initiation: user_asked only after the user picked New session, own_initiative in the auto mode', () => {
+test('initiation: user_asked only after the user picked New session, offer in the auto mode', () => {
   const n = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
   const p = { where: 'session', model: 'sonnet', effort: 'medium', work: 'new', why: 'x' } as const
   expect(sessionThen(n, p, true)).toContain('initiation "user_asked"')
-  expect(sessionThen(n, p, true, false)).toContain('initiation "own_initiative"')
-  expect(autoSessionNote(n, p)).not.toContain('user_asked')
+  expect(sessionThen(n, p, true, false)).toContain('initiation "offer"')
+  expect(autoSessionNote(n, p)).not.toMatch(/user_asked|own_initiative/)
 })
 
-test('route: effort auto sets a one-level change and asks for a jump of two or more', () => {
+test('the ask tool: Claude Code says how to load it, a host without ToolSearch does not', () => {
+  const p = { where: 'session', model: 'sonnet', effort: 'medium', work: 'new', why: 'x' } as const
+  expect(askNote({ cfg: toConfig({}), names: CLAUDE_CODE_NAMES }, p, 'medium')).toContain('ToolSearch "select:AskUserQuestion"')
+  expect(askNote({ cfg: toConfig({}), names: { ...CLAUDE_CODE_NAMES, askTool: 'question', askLoad: undefined } }, p, 'medium')).not.toContain('ToolSearch')
+})
+
+test('route: effort auto sets a change of any size but max, ask asks', () => {
   const n = { cfg: toConfig({}), names: CLAUDE_CODE_NAMES }
   const p = (effort: string) => ({ where: 'here', model: 'opus', effort, work: 'continue', why: 'x' }) as any
   const go = (effort: string, now: any) => route(n, { p: p(effort), now, from: 'claude-opus-5-5', classified: true, midTurn: false, inApp: true })
   expect(go('high', 'medium').apply).toEqual({ effort: 'high' })
   expect(go('high', 'medium').note).toBeUndefined()
+  expect(go('xhigh', 'low').apply).toEqual({ effort: 'xhigh' })
+  expect(go('xhigh', 'low').note).toBeUndefined()
   expect(go('max', 'medium').apply).toEqual({})
   expect(go('max', 'medium').note).toMatch(/suggests effort max instead of medium/)
-  expect(go('low', 'high').note).toMatch(/suggests effort low instead of high/)
+  expect(go('low', 'high').apply).toEqual({ effort: 'low' })
+  const ask = { cfg: toConfig({ effortDetection: 'ask' }), names: CLAUDE_CODE_NAMES }
+  expect(route(ask, { p: p('high'), now: 'medium', from: 'claude-opus-5-5', classified: true, midTurn: false, inApp: true }).note).toMatch(/suggests effort high instead of medium/)
 })

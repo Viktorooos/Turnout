@@ -35,14 +35,14 @@ export function compareTarget(v: string): { model: Model; effort: Level } | null
 
 // One switch per feature; the first value of each is the default.
 export const SWITCHES = {
-  // auto: a one-level change is set with a toast; a jump of two or more levels is asked (bigJump).
+  // auto: any change but max is set with a toast (/router undo puts it back); ask: every change is asked.
   effortDetection: ['auto', 'ask', 'off'],
   firstChatDetection: ['ask', 'auto', 'off'],
   midChatModelDetection: ['ask', 'auto', 'off'],
   // auto: the suggested subagent runs right away, with no "Where should this go?" (one line tells the user).
   subagentSuggestions: ['ask', 'auto', 'off'],
   // auto: a chat that reached newSessionAt gets no question; Claude Code offers a session card
-  // (initiation own_initiative), OpenCode starts the session itself.
+  // (initiation offer: New session / Do it here), OpenCode starts the session itself.
   sessionSuggestions: ['ask', 'auto', 'off'],
   // In a chat past this share of its model's context window, any prompt that would stay here is
   // offered as a new session (every reply here re-reads the whole context).
@@ -155,11 +155,6 @@ export function quickReply(text: string): boolean {
   return words.every(w => QUICK_WORDS.has(w) || /^\d{1,3}$/.test(w) || /^\p{L}$/u.test(w))
 }
 
-// An effort change of two or more levels (medium → xhigh, high → low): asked even in the auto mode.
-// An unknown current effort counts as medium.
-export function bigJump(now: Level | '', to: Level) {
-  return Math.abs(LEVELS.indexOf(to) - LEVELS.indexOf(now || 'medium')) >= 2
-}
 
 // A prompt that starts with "!" skips the router once; the text it goes on with, or null.
 // OpenCode only: in Claude Code "!" opens bash mode, so the prompt never gets here (/router skip there).

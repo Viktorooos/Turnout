@@ -10,11 +10,11 @@ Same keys on every platform, except where marked. The first value is the default
 | `rules` | text, empty | | Your own routing rules. They win over the built-in ones. |
 | `language` | `auto`, or a language name | | Language of the reason and the questions. `auto`: each prompt's language. |
 | `classifier` | `haiku`, `sonnet`, `opus` (OpenCode: `light`, `standard`, `strong`) | `haiku` | The model that makes the call on every prompt. Haiku measured: about $0.0005 and 3.2 s per prompt (see [Measured results](savings.md#measured-results)). |
-| `effortDetection` | `auto`, `ask`, `off` | `auto` | The effort for a prompt that stays here. `auto`: a one-level change is made with a toast (`/router undo` puts it back), a jump of two or more levels is asked. `ask`: every change is asked. |
+| `effortDetection` | `auto`, `ask`, `off` | `auto` | The effort for a prompt that stays here. `auto`: any change is made with a toast (`/router undo` puts it back), never asked; only max is always asked. `ask`: every change is asked. |
 | `firstChatDetection` | `ask`, `auto`, `off` | `ask` | The model on a new chat's first prompt. |
 | `midChatModelDetection` | `ask`, `auto`, `off` | `ask` | A later prompt that fits another model. `ask`: Subagent or Stay here. `auto`: the agent picks and says which. |
 | `subagentSuggestions` | `ask`, `auto`, `off` | `ask` | A self-contained task. `auto`: the subagent starts right away. `off`: stays here. |
-| `sessionSuggestions` | `ask`, `auto`, `off` | `ask` | An unrelated task or a full chat. `auto`: a chat past `newSessionAt` gets no question; the desktop app shows a session card to start with one click, OpenCode starts the session itself. |
+| `sessionSuggestions` | `ask`, `auto`, `off` | `ask` | An unrelated task or a full chat. `auto`: a chat past `newSessionAt` gets no question; the desktop app shows a card (New session / Do it here) and a toast, again only 10 points later; OpenCode starts the session itself. The share counts against where the engine compacts the chat, and a toast after the turn that crosses it says so before compaction. In a chat past the share whose cache lapsed, a prompt is held back before it is sent (nothing is read again): it goes back in the box with `!` and a toast says to send it in a new session, or press Enter to send it here. `off` turns this off too. |
 | `newSessionAt` | `50%`, `10%` … `100%` in steps of 10 | `50%` | Past this share of the context window, any prompt that would stay here is offered as a new session. |
 | `notifications` | `on`, `off` | `on` | A toast after an automatic change, and a footer label in Claude Code. |
 | `stats` | `on`, `off` | | Claude Code. Logs decisions and token use for the [savings](savings.md#savings). |

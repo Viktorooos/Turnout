@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { cost } from '../core/prices.ts'
 import { promptKey } from '../core/router.ts'
 import type { Usage } from '../core/prices.ts'
-import { FAILURE_WEIGHTS, MIN_PCT, glance, limitRate, withTranscripts, REFERENCE, ROUGH_BELOW, balance, balanceLabel, bootstrap, heroText, balanceText, balances, byDay, chartFor, compareLabel, episodes, failureOf, historyCompare, historyMix, needsRotate, parseLog, Pending, rotate, savingLabel, signed, statsHtml, statsRows, statsText, summarize, switchedModel, usd, wilson } from '../core/stats.ts'
+import { FAILURE_WEIGHTS, MIN_PCT, glance, limitRate, withTranscripts, REFERENCE, ROUGH_BELOW, balance, balanceLabel, bootstrap, heroText, balanceText, balances, byDay, chartFor, compareLabel, episodes, failureOf, historyCompare, historyMix, needsRotate, parseLog, Pending, rotate, rollup, firstRaw, savingLabel, signed, statsHtml, statsRows, statsText, summarize, switchedModel, usd, wilson } from '../core/stats.ts'
 import type { Accept, Decision, Entry, Turn } from '../core/stats.ts'
 
 // Dollars as floats: equal to 9 decimal places (the runner has no toBeCloseTo).
@@ -217,6 +217,42 @@ test('needsRotate: only past the size cap or with a first line older than 90 day
   expect(needsRotate(old, 1000, NOW)).toBe(true)
   expect(needsRotate('broken', 1000, NOW)).toBe(true)
   expect(needsRotate('', 0, NOW)).toBe(false)
+})
+
+test('rollup: records past RAW_DAYS fold into one line per day, and the summary, chart and balance stay the same', () => {
+  const down = { to: { model: 'haiku', effort: 'low' as const } }
+  const records = [
+    ...task('a', down, [{ usd: 1, durationMs: 60 * SEC }]),
+    ...task('b', down, [{ usd: 1 }], [{ d: { follows: 'corrects', redo: true }, turns: [{ usd: 0.5 }] }]),
+    ...task('c', { from: { model: 'sonnet', effort: 'medium' }, to: { model: 'opus', effort: 'medium' } }, [{ model: 'opus', baseline: 'sonnet' }]),
+    decision({ ts: NOW - 3 * DAY, outcome: 'asked' }),
+  ]
+  const later = NOW + 20 * DAY
+  const rolled = rollup(records, later)
+  expect(rolled.map(r => r.kind)).toEqual(['day', 'day'])
+  const fresh = turn('haiku', 'opus', { ts: later - HOUR })
+  expect(rollup([...records, fresh], later).at(-1)).toEqual(fresh)
+  const pick = (x: any) => ({ prompts: x.prompts, asked: x.asked, actual: x.actualUsd.toFixed(6), without: x.withoutUsd.toFixed(6), cls: x.classifierUsd.toFixed(6), priced: x.pricedTurns, balance: x.balanceUsd.toFixed(6) })
+  expect(pick(summarize(rolled, later).total)).toEqual(pick(summarize(records, later).total))
+  expect(chartFor(rolled, later, 'total').points.map(pick)).toEqual(chartFor(records, later, 'total').points.map(pick))
+  const [a, b] = [balance(records), balance(rolled)]
+  expect({ routed: b.routed, usd: b.usd.toFixed(6), acc: b.accuracy, rows: b.byModel.length }).toEqual({ routed: a.routed, usd: a.usd.toFixed(6), acc: a.accuracy, rows: a.byModel.length })
+  close(b.interval!.low, a.interval!.low)
+  // Rolling up twice changes nothing; the written log starts with the days.
+  expect(rollup(rolled, later)).toEqual(rolled)
+  const text = rotate(records.map(r => JSON.stringify(r)).join('\n'), later)
+  expect(text.split('\n').filter(Boolean)).toHaveLength(2)
+  // As JSON: what the file holds (a -0 in a sum is written as 0).
+  expect(JSON.stringify(parseLog(text))).toBe(JSON.stringify(rolled))
+})
+
+test('needsRotate looks at the first raw line: one older than RAW_DAYS is due, rolled-up days are skipped', () => {
+  const day = JSON.stringify(rollup([turn('haiku', 'opus', { ts: NOW - 20 * DAY })], NOW)[0])
+  const fresh = JSON.stringify(turn('haiku', 'opus', { ts: NOW - DAY }))
+  expect(firstRaw(`${day}\n${day}\n${fresh}\n`)).toBe(fresh)
+  expect(firstRaw(`${day}\n`)).toBe('')
+  expect(needsRotate(JSON.stringify(turn('haiku', 'opus', { ts: NOW - 9 * DAY })), 1000, NOW)).toBe(true)
+  expect(needsRotate(JSON.stringify(turn('haiku', 'opus', { ts: NOW - 7 * DAY })), 1000, NOW)).toBe(false)
 })
 
 // A store that rewrites the whole file, slowly: two writes at once lose one of them.

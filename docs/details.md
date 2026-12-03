@@ -68,7 +68,7 @@ Both platforms now share one flow, [`core/flow.ts`](../plugins/turnout/core/flow
 | **Questions** | The Claude Code wording, "ACTION FIRST… call the question tool". The line "if the question tool is not available, ask in one short message" is gone. |
 | **Declined offers** | Logged at the end of the turn |
 | **`subagentSuggestions: auto`** | The subagent starts right away |
-| **`sessionSuggestions: auto`** | The new session starts by itself |
+| **`sessionSuggestions: auto`** | A card offers the new session (New session / Do it here), with a toast; again only 10 points later |
 | **An offer** | Holds until the next prompt |
 | **Taking a subagent offer** | Counts only for a subagent on the offered tier |
 | **Classifier** | Told it reads "an OpenCode chat" |

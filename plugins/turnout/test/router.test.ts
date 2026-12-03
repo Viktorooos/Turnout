@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { bigJump, bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
+import { bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, toConfig, SWITCHES } from '../core/router.ts'
 
 // Canned classifier replies; nothing here calls a real model.
 const PICK = {
@@ -23,7 +23,7 @@ const EFFORT_ROW = {
 type Seen = { prompts: string[]; models: string[]; sent: string[]; sets: unknown[]; toasts: string[]; store: Map<string, unknown>; writes: string[]; modes: string[][] }
 
 // Stands for the engine beneath the plugin: each `$` call it makes is answered here.
-function engine(on: any, reply: string | (() => string), opts: { isFirst?: boolean; model?: string; rows?: unknown[]; files?: Record<string, string>; tools?: string[]; surfaces?: string[]; messages?: unknown[]; noEffortRow?: boolean; now?: number; usage?: { tokens: number; window?: number }; rateLimits?: unknown[] } = {}): Seen {
+function engine(on: any, reply: string | (() => string), opts: { isFirst?: boolean; model?: string; rows?: unknown[]; files?: Record<string, string>; tools?: string[]; surfaces?: string[]; messages?: unknown[]; noEffortRow?: boolean; now?: number; usage?: { tokens: number; window?: number; breakdown?: { autoCompactThreshold?: number } }; rateLimits?: unknown[] } = {}): Seen {
   const seen: Seen = { prompts: [], models: [], sent: [], sets: [], toasts: [], store: new Map(), writes: [], modes: [] }
   const messages = opts.messages ?? (opts.isFirst
     ? []
@@ -1517,16 +1517,102 @@ test('newSessionAt: every 10 % step from 10 to 100 is a valid value, anything be
   expect(preferSession(pickOf('new'), { tokens: 85_000, window: 100_000 }, toConfig({ newSessionAt: '90%' })).where).toBe('here')
 })
 
-test('sessionSuggestions auto: a chat at the share starts the new session right away, no question', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+// own_initiative is for work Claude noticed itself: the app's rules turn a task from the user's own
+// message away from it, so the card never showed. offer asks New session / Do it here.
+test('sessionSuggestions auto: a chat at the share offers the new session as a card, with a toast', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
   const seen = engine(on, HERE_NEW, { usage: { tokens: 120_000, window: 200_000 }, files: FULL({ sessionSuggestions: 'auto' }) })
   await start($)
   await submit($, 'now add a favourites screen')
   const t = seen.sent[0] ?? ''
   expect(t).not.toMatch(/AskUserQuestion/)
   expect(t).not.toMatch(/Where should this go/)
-  expect(t).toMatch(/call start_session right away with initiation "own_initiative"/)
-  expect(t).not.toMatch(/user_asked/)
+  expect(t).toMatch(/call start_session right away with initiation "offer"/)
+  expect(t).not.toMatch(/own_initiative|user_asked/)
   expect(t).toMatch(/60 ?%/)
+  expect(seen.toasts.join(' ')).toMatch(/New session: Opus · Medium.*60 ?%/)
+})
+
+test('sessionSuggestions auto: offered again only once the chat grew 10 more points', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const usage = { tokens: 120_000, window: 200_000 }
+  const seen = engine(on, HERE_NEW, { usage, files: FULL({ sessionSuggestions: 'auto' }) })
+  await start($)
+  await submit($, 'now add a favourites screen')
+  usage.tokens = 130_000
+  await submit($, 'and a settings screen')
+  usage.tokens = 140_000
+  await submit($, 'and an about screen')
+  expect(seen.sent.map(t => /initiation "offer"/.test(t))).toEqual([true, false, true])
+})
+
+test('the share counts against where the engine compacts, not the whole window', saved({ sessionSuggestions: 'auto', newSessionAt: '50%' }), async ($: any, on: any) => {
+  const seen = engine(on, HERE_NEW, { usage: { tokens: 120_000, window: 1_000_000, breakdown: { autoCompactThreshold: 200_000 } }, files: FULL({ sessionSuggestions: 'auto', newSessionAt: '50%' }) })
+  await start($)
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent[0]).toMatch(/initiation "offer"/)
+  expect(seen.sent[0]).toMatch(/60 ?%/)
+})
+
+// A long chat whose cache lapsed: sending the prompt here would write the whole chat to the cache
+// again just to offer the new session, so it is held back before it enters (nothing is read).
+async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number } = {}) {
+  const opts = { now: 0, usage: { tokens: o.tokens ?? 120_000, window: 200_000 }, files: FULL({ sessionSuggestions: 'auto' }) }
+  const seen = engine(on, HERE_NEW, opts)
+  const fills: string[] = []
+  on('prompt.fill', (_: unknown, e: any) => {
+    fills.push(e.text)
+    return { isFilled: true }
+  })
+  on('turn.complete', () => ({ text: '', usage: { input_tokens: 1, output_tokens: 1, model: 'claude-opus-5-5' } }))
+  await start($)
+  await $.turn.complete(TURN_DONE)
+  opts.now = (o.afterMin ?? 6) * 60_000
+  return { seen, fills }
+}
+
+test('long chat, cache lapsed: the prompt is held back, put back as typed and a toast says why', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on)
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual([])
+  expect(seen.prompts).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
+  expect(seen.toasts.join(' ')).toMatch(/cache expired.*new session.*Enter/i)
+})
+
+test('long chat, cache lapsed: Enter on the put-back prompt sends it here, past the router', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on)
+  await submit($, 'now add a favourites screen')
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual(['now add a favourites screen'])
+  expect(seen.prompts).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
+})
+
+test('a long chat with a warm cache is never held back', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const warm = await coldChat($, on, { afterMin: 2 })
+  await submit($, 'now add a favourites screen')
+  expect(warm.seen.sent.length).toBe(1)
+  expect(warm.fills).toEqual([])
+})
+
+test('a short chat with a lapsed cache is never held back', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const short = await coldChat($, on, { tokens: 40_000 })
+  await submit($, 'now add a favourites screen')
+  expect(short.seen.sent.length).toBe(1)
+  expect(short.fills).toEqual([])
+})
+
+// A long turn (a coordinator working on its own) gets no prompt to route: the toast after the turn
+// says so before the chat compacts.
+test('after a turn past the share, one toast says the next prompt goes to a new session', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const seen = engine(on, HERE_NEW, { files: FULL({ sessionSuggestions: 'auto' }) })
+  on('session.measure', (_: unknown, e: any) => ({ changed: e.changed }))
+  await start($)
+  await $.session.measure({ changed: ['context'], context: { tokens: 90_000, window: 200_000 }, rateLimits: [] })
+  expect(seen.toasts).toEqual([])
+  await $.session.measure({ changed: ['context'], context: { tokens: 120_000, window: 200_000 }, rateLimits: [] })
+  await $.session.measure({ changed: ['context'], context: { tokens: 125_000, window: 200_000 }, rateLimits: [] })
+  expect(seen.toasts.length).toBe(1)
+  expect(seen.toasts[0]).toMatch(/60 ?%.*new session/i)
 })
 
 test('sessionSuggestions auto: a session pick of the classifier in a short chat is still asked', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
@@ -1534,6 +1620,15 @@ test('sessionSuggestions auto: a session pick of the classifier in a short chat 
   await start($)
   await submit($, 'unrelated: add a shopping list')
   expect(seen.sent[0] ?? '').toMatch(/AskUserQuestion/)
+})
+
+// In the app AskUserQuestion is often deferred: named, but not callable until ToolSearch loads it.
+// Without saying so, Claude took it as missing and asked in plain text.
+test('every question names how to load AskUserQuestion, and a numbered fallback', saved({ sessionSuggestions: 'ask' }), async ($: any, on: any) => {
+  const seen = engine(on, PICK.session, { files: FULL({ sessionSuggestions: 'ask' }) })
+  await start($)
+  await submit($, 'unrelated: add a shopping list')
+  expect(seen.sent[0]).toContain('AskUserQuestion tool (load it with ToolSearch "select:AskUserQuestion" if it is not loaded; if it is not available, ask in one line with numbered options and wait)')
 })
 
 // The app reloads mods (a settings change, say) and session.start runs again in the same session:
@@ -1752,12 +1847,14 @@ test('defaults: a one-level effort change is set quietly with a toast that says 
   expect(seen.toasts.join(' ')).toMatch(/Effort: Low \(was Medium\), small follow-up · \/router undo/)
 })
 
-test('defaults: a jump of two or more effort levels is asked first', async ($: any, on: any) => {
+// auto means auto: a jump of any size is set with the toast and /router undo, never asked (ask asks).
+test('defaults: a jump of two or more effort levels is set too, with the toast', async ($: any, on: any) => {
   const seen = engine(on, '{"where": "here", "model": "opus", "effort": "xhigh", "why": "a long hard job"}')
   await start($)
   await submit($, 'migrate the whole billing schema')
-  expect(seen.sets).toEqual([])
-  expect(seen.sent[0]).toMatch(/\[Turnout suggests effort xhigh instead of medium/)
+  expect(seen.sets).toEqual(['xhigh'])
+  expect(seen.sent[0]).toBe('migrate the whole billing schema')
+  expect(seen.toasts.join(' ')).toMatch(/Effort: .*\(was Medium\).*\/router undo/)
 })
 
 test('/router undo puts back the effort the router just set', async ($: any, on: any) => {
@@ -1794,16 +1891,11 @@ test('bash mode input and output are never routed and get no note', async ($: an
   expect(seen.sent.join(' ')).not.toMatch(/Where should this go|Turnout/)
 })
 
-test('shellInput and bigJump', () => {
+test('shellInput and bypassed', () => {
   expect(shellInput('<bash-input>ls</bash-input>')).toBe(true)
   expect(shellInput('<bash-stdout>x</bash-stdout>')).toBe(true)
   expect(shellInput('explain <bash-input> tags')).toBe(false)
   expect(bypassed('!  do it on opus')).toBe('do it on opus')
   expect(bypassed('!!redo')).toBeNull()
   expect(bypassed('fix it!')).toBeNull()
-  expect(bigJump('medium', 'high')).toBe(false)
-  expect(bigJump('medium', 'xhigh')).toBe(true)
-  expect(bigJump('high', 'low')).toBe(true)
-  expect(bigJump('', 'low')).toBe(false)
-  expect(bigJump('', 'max')).toBe(true)
 })

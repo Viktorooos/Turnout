@@ -913,3 +913,23 @@ test('You saved shows the net saving after re-work once a task was routed', asyn
   expect(texts).toMatch(/You saved\n\$2\.93\ncompared with keeping each chat's first model, after re-work \(95 %: /)
   await ui.unmount()
 })
+
+// The headline is after re-work: the two figures under it must count the re-work too, or a cheaper
+// "With router" sits under "The router cost more".
+test('Without and With router add up to the headline after re-work', async ($: any, on: any) => {
+  const now = 20 * 86_400_000 + 12 * HOUR
+  const redo = [
+    JSON.stringify({ kind: 'decision', ts: now - HOUR + 2, platform: 'claude-code', chat: 'r', where: 'keep', from: { model: 'haiku', effort: 'low' }, to: { model: 'haiku', effort: 'low' }, outcome: 'applied', follows: 'continues', redo: true }),
+    JSON.stringify({ kind: 'turn', ts: now - HOUR + 3, platform: 'claude-code', chat: 'r', model: 'haiku', baseline: 'opus', usage: { input: 10, output: 150_000 }, usd: 0.5, durationMs: 60_000 }),
+  ]
+  engine(on, { now, log: [taskLog(now), ...redo].join('\n') })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const texts = await textsOf(ui)
+  const head = /(?:You saved|The router cost more)\n(−?)\$(\d+\.\d\d)/.exec(texts)
+  expect(head).not.toBeNull()
+  const net = Number(head![2]) * (head![1] ? -1 : 1)
+  const [, without, withRouter] = /Without router\n\$(\d+\.\d\d)\nWith router[^\n]*\n\$(\d+\.\d\d)/.exec(texts) ?? []
+  expect((Number(without) - Number(withRouter)).toFixed(2)).toBe(net.toFixed(2))
+  await ui.unmount()
+})
