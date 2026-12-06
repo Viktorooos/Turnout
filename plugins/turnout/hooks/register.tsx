@@ -761,10 +761,37 @@ async function coldShare($: EngineInterface): Promise<number> {
   }
 }
 
-// A long chat whose cache lapsed, in the app: Claude offers the session (this one turn reads the chat again).
-// The mod does not call start_session itself: outside a turn the app draws no card and the call waits forever.
-const coldSessionNote = (cold: number) =>
-  `Turnout: this chat is at ${cold} % of context and its prompt cache lapsed, so offer a new session for this prompt before any other step: call start_session right away with initiation "offer", context "fresh", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know from this chat; ${OFFER_THEN}`
+// A long chat whose cache lapsed: the mod starts the new session itself, so nothing is read here.
+// "user_asked" starts at once; "offer" waits for a card the app does not draw outside a turn. A start
+// that is refused, fails or gives no answer in COLD_WAIT returns false and the caller puts the prompt back.
+const SESSION_TOOL = 'mcp__ccd_session__start_session'
+const COLD_WAIT = 5_000
+async function startCold($: EngineInterface, text: string, cold: number): Promise<boolean> {
+  try {
+    if (!(await canStartSession($))) return false
+    const tool = (await $.tool.list()).find(t => /(^|__)start_session$/.test(t.name))?.name ?? SESSION_TOOL
+    const users = (await $.session.messages()).filter(m => m.role === 'user').map(m => typed(m.text)).filter(Boolean)
+    const background = [
+      `Moved from a chat at ${cold} % of context whose prompt cache had lapsed.`,
+      users[0] ? `That chat began with: ${clip(users[0], 400)}` : '',
+      ...users.slice(1).slice(-3).map(u => `Later in it: ${clip(u, 200)}`),
+    ].filter(Boolean).join('\n')
+    let timer: { cancel: () => void } | null = null
+    const late = new Promise<'late'>(resolve => {
+      timer = $.clock.every(COLD_WAIT, () => resolve('late'))
+    })
+    const call = $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'user_asked', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
+    const r = await Promise.race([call, late]).finally(() => timer?.cancel())
+    if (r === 'late' || failed(r)) {
+      await log($, 'cold start', r === 'late' ? `no answer in ${COLD_WAIT} ms` : JSON.stringify(r).slice(0, 300))
+      return false
+    }
+    return true
+  } catch (err) {
+    await log($, 'cold start', err)
+    return false
+  }
+}
 
 // Works out the prompt to send; the hook sends it, so a failure here never loses the prompt.
 async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptSubmitInput | { drop: string }> {
@@ -778,14 +805,14 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
     skipNext = false
     return e
   }
-  // A long chat whose cache lapsed: in the app Claude offers a new session; elsewhere it is held back
-  // before it enters and put back in the box as typed, so nothing is lost; Enter then sends it here past
-  // the router (a leading "!" would start Claude Code's bash mode).
+  // A long chat whose cache lapsed: sent to a new session the mod starts; failing that, held back before
+  // it enters and put back in the box as typed, so nothing is lost; Enter then sends it here past the
+  // router (a leading "!" would start Claude Code's bash mode).
   const cold = e.turnId || cfg.sessionSuggestions === 'off' ? 0 : await coldShare($)
   if (cold) {
-    if (await canStartSession($)) {
-      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: Claude will offer a new session`)
-      return { ...e, text: `${e.text}\n\n[${coldSessionNote(cold)}]` }
+    if (await startCold($, text, cold)) {
+      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: this prompt went to a new session`)
+      return { drop: 'sent to a new session' }
     }
     const kept = await $.prompt.fill({ text, mode: 'replace' }).then(() => true, async err => (await log($, 'cold', err), false))
     if (kept) {

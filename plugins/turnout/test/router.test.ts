@@ -1595,7 +1595,7 @@ test('the share counts against where the engine compacts, not the whole window',
 
 // A long chat whose cache lapsed: sending the prompt here would write the whole chat to the cache
 // again just to offer the new session, so it is held back before it enters (nothing is read).
-async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number; tools?: string[]; surfaces?: string[]; card?: string | null } = {}) {
+async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number; tools?: string[]; surfaces?: string[]; card?: string | null; hang?: boolean } = {}) {
   const opts = { now: 0, usage: { tokens: o.tokens ?? 120_000, window: 200_000 }, files: FULL({ sessionSuggestions: 'auto' }), tools: o.tools, surfaces: o.surfaces }
   const seen = engine(on, HERE_NEW, opts)
   const fills: string[] = []
@@ -1605,6 +1605,12 @@ async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number
   })
   on('turn.complete', () => ({ text: '', usage: { input_tokens: 1, output_tokens: 1, model: 'claude-opus-5-5' } }))
   const calls = o.card === undefined ? [] : sessionCard(on, o.card)
+  if (o.hang) {
+    // start_session never answers; the mod's time limit (a 5 s clock.every) fires once.
+    on('tool.call', () => new Promise(() => {}))
+    let fired = false
+    on('clock.every', (_: unknown, e: any) => ((e.ms ?? e.intervalMs ?? e.every) === 5_000 && !fired ? ((fired = true), { value: undefined }) : new Promise(() => {})))
+  }
   await start($)
   await $.turn.complete(TURN_DONE)
   opts.now = (o.afterMin ?? 6) * 60_000
@@ -1621,14 +1627,30 @@ function sessionCard(on: any, answer: string | null) {
   return calls
 }
 
-test('long chat, cache lapsed: the mod draws no card of its own (it would hang outside a turn); the prompt goes here with a note to offer the new session', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
-  const { seen, fills, calls } = await coldChat($, on, { card: 'The user chose New session: started local_abc123.' })
+test('long chat, cache lapsed: the mod starts the new session itself and the prompt goes there, nothing read here', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills, calls } = await coldChat($, on, { card: 'Started session local_abc123.' })
   await submit($, 'now add a favourites screen')
-  expect(calls).toEqual([])
-  expect(seen.sent.length).toBe(1)
-  expect(seen.sent[0]).toMatch(/^now add a favourites screen\n\n\[Turnout: .*cache lapsed.*start_session right away with initiation "offer"/s)
+  expect(calls.length).toBe(1)
+  expect(calls[0]).toMatchObject({ tool: 'mcp__ccd_session__start_session', prompt: 'now add a favourites screen', initiation: 'user_asked', context: 'fresh' })
+  expect(calls[0].background).toMatch(/cache had lapsed/)
+  expect(seen.sent).toEqual([])
   expect(fills).toEqual([])
-  expect(seen.toasts.join(' ')).toMatch(/Claude will offer a new session/)
+  expect(seen.toasts.join(' ')).toMatch(/went to a new session/)
+})
+
+test('long chat, cache lapsed: a start the app refuses puts the prompt back as typed', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { card: null })
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
+  expect(seen.toasts.join(' ')).toMatch(/cache expired.*new session.*Enter/i)
+})
+
+test('long chat, cache lapsed: a start that never answers puts the prompt back after the time limit', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { hang: true })
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
 })
 
 // The app reloads a mod when its files change, with no session.start: the log still has a folder.
