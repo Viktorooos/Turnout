@@ -761,15 +761,14 @@ async function coldShare($: EngineInterface): Promise<number> {
   }
 }
 
-// A long chat whose cache lapsed: the mod itself offers the prompt as a new session (the app's card:
-// New session / Do it here), with no turn here, so the chat is not written to the cache again. The
-// handover is what the classifier would read: the chat's first prompt and its last ones. 'session':
-// it started; 'here': Do it here, or an answer that does not say it started (the prompt then runs
-// here rather than being lost); null: no card (no tool, a failure), the caller holds the prompt back.
+// A long chat whose cache lapsed: the mod starts the new session itself, so nothing is read here.
+// "user_asked" starts at once; "offer" waits for a card the app does not draw outside a turn. A start
+// that is refused, fails or gives no answer in COLD_WAIT returns false and the caller puts the prompt back.
 const SESSION_TOOL = 'mcp__ccd_session__start_session'
-async function offerCold($: EngineInterface, text: string, cold: number): Promise<'session' | 'here' | null> {
+const COLD_WAIT = 5_000
+async function startCold($: EngineInterface, text: string, cold: number): Promise<boolean> {
   try {
-    if (!(await canStartSession($))) return null
+    if (!(await canStartSession($))) return false
     const tool = (await $.tool.list()).find(t => /(^|__)start_session$/.test(t.name))?.name ?? SESSION_TOOL
     const users = (await $.session.messages()).filter(m => m.role === 'user').map(m => typed(m.text)).filter(Boolean)
     const background = [
@@ -777,14 +776,20 @@ async function offerCold($: EngineInterface, text: string, cold: number): Promis
       users[0] ? `That chat began with: ${clip(users[0], 400)}` : '',
       ...users.slice(1).slice(-3).map(u => `Later in it: ${clip(u, 200)}`),
     ].filter(Boolean).join('\n')
-    const r = await $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'offer', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
-    if (failed(r)) return null
-    const o = r as { text?: unknown; result?: unknown }
-    const said = `${typeof o.text === 'string' ? o.text : ''} ${JSON.stringify(o.result ?? '')}`
-    return /do it here/i.test(said) || !/\b(started|starting|running)\b|local_/i.test(said) ? 'here' : 'session'
+    let timer: { cancel: () => void } | null = null
+    const late = new Promise<'late'>(resolve => {
+      timer = $.clock.every(COLD_WAIT, () => resolve('late'))
+    })
+    const call = $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'user_asked', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
+    const r = await Promise.race([call, late]).finally(() => timer?.cancel())
+    if (r === 'late' || failed(r)) {
+      await log($, 'cold start', r === 'late' ? `no answer in ${COLD_WAIT} ms` : JSON.stringify(r).slice(0, 300))
+      return false
+    }
+    return true
   } catch (err) {
-    await log($, 'cold offer', err)
-    return null
+    await log($, 'cold start', err)
+    return false
   }
 }
 
@@ -800,18 +805,15 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
     skipNext = false
     return e
   }
-  // A long chat whose cache lapsed: held back before it enters, so the whole chat is not written to
-  // the cache again only to offer a new session. Put back in the box as typed, so nothing is lost; Enter
-  // then sends it here past the router (a leading "!" would start Claude Code's bash mode).
+  // A long chat whose cache lapsed: sent to a new session the mod starts; failing that, held back before
+  // it enters and put back in the box as typed, so nothing is lost; Enter then sends it here past the
+  // router (a leading "!" would start Claude Code's bash mode).
   const cold = e.turnId || cfg.sessionSuggestions === 'off' ? 0 : await coldShare($)
   if (cold) {
-    const picked = await offerCold($, text, cold)
-    if (picked === 'session') {
+    if (await startCold($, text, cold)) {
       await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: this prompt went to a new session`)
       return { drop: 'sent to a new session' }
     }
-    // Do it here: on as typed, past the router, like /router skip.
-    if (picked === 'here') return e
     const kept = await $.prompt.fill({ text, mode: 'replace' }).then(() => true, async err => (await log($, 'cold', err), false))
     if (kept) {
       skipNext = true
@@ -1331,6 +1333,8 @@ export const register: Register = (on, options) => {
     spendBase = await sessionUsd($)
     await openPaneUnasked($, true)
     let out: PromptSubmitInput | { drop: string } = e
+    // After a reload (files changed) there is no session.start, so the log folder is found here.
+    if (!configDir) configDir = await findConfigDir($)
     try {
       out = await decide($, e)
     } catch (err) {
