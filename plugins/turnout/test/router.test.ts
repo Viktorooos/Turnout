@@ -1638,6 +1638,14 @@ test('long chat, cache lapsed: the mod starts the new session itself and the pro
   expect(seen.toasts.join(' ')).toMatch(/went to a new session/)
 })
 
+test('long chat, cache lapsed: an answer that names no started session (no error, no local_ id) puts the prompt back', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { card: 'Waiting for the user to approve.' })
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
+  expect(seen.toasts.join(' ')).not.toMatch(/went to a new session/)
+})
+
 test('long chat, cache lapsed: a start the app refuses puts the prompt back as typed', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
   const { seen, fills } = await coldChat($, on, { card: null })
   await submit($, 'now add a favourites screen')

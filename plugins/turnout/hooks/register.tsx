@@ -782,10 +782,13 @@ async function startCold($: EngineInterface, text: string, cold: number): Promis
     })
     const call = $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'user_asked', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
     const r = await Promise.race([call, late]).finally(() => timer?.cancel())
-    if (r === 'late' || failed(r)) {
-      await log($, 'cold start', r === 'late' ? `no answer in ${COLD_WAIT} ms` : JSON.stringify(r).slice(0, 300))
+    // Started only when the answer names the new session (local_…): a refusal can come back without an error.
+    const said = r === 'late' ? '' : JSON.stringify(r)
+    if (r === 'late' || failed(r) || !/local_[\w-]+/.test(said)) {
+      await log($, 'cold start', r === 'late' ? `no answer in ${COLD_WAIT} ms` : said.slice(0, 300))
       return false
     }
+    await log($, 'cold start ok', said.slice(0, 300))
     return true
   } catch (err) {
     await log($, 'cold start', err)
