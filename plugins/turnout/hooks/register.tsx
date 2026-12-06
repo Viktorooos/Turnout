@@ -761,38 +761,8 @@ async function coldShare($: EngineInterface): Promise<number> {
   }
 }
 
-// A long chat whose cache lapsed: the mod itself offers the prompt as a new session (the app's card:
-// New session / Do it here), with no turn here, so the chat is not written to the cache again. The
-// handover is what the classifier would read: the chat's first prompt and its last ones. 'session':
-// it started; 'here': Do it here, or an answer that does not say it started (the prompt then runs
-// here rather than being lost); 'failed': the app can start sessions but the card call failed, so
-// Claude offers it; null: no app to start one, the caller holds the prompt back.
-const SESSION_TOOL = 'mcp__ccd_session__start_session'
-async function offerCold($: EngineInterface, text: string, cold: number): Promise<'session' | 'here' | 'failed' | null> {
-  try {
-    if (!(await canStartSession($))) return null
-    const tool = (await $.tool.list()).find(t => /(^|__)start_session$/.test(t.name))?.name ?? SESSION_TOOL
-    const users = (await $.session.messages()).filter(m => m.role === 'user').map(m => typed(m.text)).filter(Boolean)
-    const background = [
-      `Moved from a chat at ${cold} % of context whose prompt cache had lapsed.`,
-      users[0] ? `That chat began with: ${clip(users[0], 400)}` : '',
-      ...users.slice(1).slice(-3).map(u => `Later in it: ${clip(u, 200)}`),
-    ].filter(Boolean).join('\n')
-    const r = await $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'offer', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
-    if (failed(r)) {
-      await log($, 'cold offer', JSON.stringify(r).slice(0, 300))
-      return 'failed'
-    }
-    const o = r as { text?: unknown; result?: unknown }
-    const said = `${typeof o.text === 'string' ? o.text : ''} ${JSON.stringify(o.result ?? '')}`
-    return /do it here/i.test(said) || !/\b(started|starting|running)\b|local_/i.test(said) ? 'here' : 'session'
-  } catch (err) {
-    await log($, 'cold offer', err)
-    return 'failed'
-  }
-}
-
-// The card could not be drawn from the mod: Claude offers the session instead (this one turn reads the chat again).
+// A long chat whose cache lapsed, in the app: Claude offers the session (this one turn reads the chat again).
+// The mod does not call start_session itself: outside a turn the app draws no card and the call waits forever.
 const coldSessionNote = (cold: number) =>
   `Turnout: this chat is at ${cold} % of context and its prompt cache lapsed, so offer a new session for this prompt before any other step: call start_session right away with initiation "offer", context "fresh", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know from this chat; ${OFFER_THEN}`
 
@@ -808,19 +778,12 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
     skipNext = false
     return e
   }
-  // A long chat whose cache lapsed: held back before it enters, so the whole chat is not written to
-  // the cache again only to offer a new session. Put back in the box as typed, so nothing is lost; Enter
-  // then sends it here past the router (a leading "!" would start Claude Code's bash mode).
+  // A long chat whose cache lapsed: in the app Claude offers a new session; elsewhere it is held back
+  // before it enters and put back in the box as typed, so nothing is lost; Enter then sends it here past
+  // the router (a leading "!" would start Claude Code's bash mode).
   const cold = e.turnId || cfg.sessionSuggestions === 'off' ? 0 : await coldShare($)
   if (cold) {
-    const picked = await offerCold($, text, cold)
-    if (picked === 'session') {
-      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: this prompt went to a new session`)
-      return { drop: 'sent to a new session' }
-    }
-    // Do it here: on as typed, past the router, like /router skip.
-    if (picked === 'here') return e
-    if (picked === 'failed') {
+    if (await canStartSession($)) {
       await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: Claude will offer a new session`)
       return { ...e, text: `${e.text}\n\n[${coldSessionNote(cold)}]` }
     }
@@ -1343,6 +1306,8 @@ export const register: Register = (on, options) => {
     spendBase = await sessionUsd($)
     await openPaneUnasked($, true)
     let out: PromptSubmitInput | { drop: string } = e
+    // After a reload (files changed) there is no session.start, so the log folder is found here.
+    if (!configDir) configDir = await findConfigDir($)
     try {
       out = await decide($, e)
     } catch (err) {
