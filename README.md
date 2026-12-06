@@ -6,7 +6,7 @@
 
 **Before the agent starts, it decides where each prompt should run (this chat, a subagent or a new session) and on which model and effort. Savings are measured per task, with re-work counted against them.**
 
-![version](https://img.shields.io/badge/version-1.2.0-blue?style=flat-square)
+![version](https://img.shields.io/badge/version-1.3.0-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-mod-d97757?style=flat-square)
 ![OpenCode](https://img.shields.io/badge/OpenCode-experimental-4b5563?style=flat-square)
@@ -22,8 +22,8 @@
 
 Every reply in a long chat re-reads the whole context, so a side question there costs more than it should. Opus on a rename wastes money, Haiku on a race condition wastes time. The router makes one small classifier call per prompt and tells the agent where the prompt belongs and which model and effort it needs:
 
-- **Where:** stays here, goes to a subagent (short result back, context stays small) or to a new session (unrelated work, or the chat is full).
-- **Model:** Haiku, Sonnet, Opus, Fable for the rare hardest case. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
+- **Where:** stays here, goes to a subagent (short result back, context stays small) or to a new session (unrelated work, or new work in a full chat; going on with the chat's work stays here).
+- **Model:** a new chat starts on Sonnet and goes to Opus only when its first task needs it (`startModel`); the router never starts the main chat on Haiku. Haiku, Sonnet, Opus or Fable for subagents and sessions. A prompt that fits another model goes to a subagent, so the chat's model and cache stay as they are.
 - **Effort:** low to max, judged per prompt. A one-level change is made for you with a toast (`/router undo` puts it back); a bigger jump is asked first.
 - **You decide:** subagents and new sessions are asked first by default; `auto` acts and says so in one line. `/router skip` sends your next prompt past the router.
 

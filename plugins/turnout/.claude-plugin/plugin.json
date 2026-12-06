@@ -1,6 +1,6 @@
 {
   "name": "turnout",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Before each prompt, picks where it belongs (this chat, a subagent or a new session), which model and which effort, and offers it",
   "author": { "name": "Viktor Kadeřábek" },
   "license": "MIT",
@@ -44,6 +44,13 @@
       "description": "On the first prompt of a new chat, checks whether the selected model fits the task. ask: Claude asks you before switching. auto: switches it by itself. off: never touches the model. Replaces modelMode.",
       "default": "ask",
       "options": ["ask", "auto", "off"]
+    },
+    "startModel": {
+      "type": "string",
+      "title": "Start model",
+      "description": "The model a new chat starts on unless its first task clearly needs the other one. sonnet (default): Opus only for new logic, debugging, review or risky work; a later prompt that needs Opus goes to an Opus subagent. opus: Sonnet only for clearly mechanical or explaining work. The main chat never starts on Haiku.",
+      "default": "sonnet",
+      "options": ["sonnet", "opus"]
     },
     "midChatModelDetection": {
       "type": "string",

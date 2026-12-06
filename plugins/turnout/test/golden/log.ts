@@ -4,14 +4,14 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         ""
       ]
     },
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         ""
       ]
@@ -19,7 +19,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         ""
       ]
@@ -27,7 +27,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
         ""
@@ -36,7 +36,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"subagent\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"220c9e639ff8305d\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"accept\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"decision\":1794312000000}",
@@ -47,7 +47,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"subagent\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"220c9e639ff8305d\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"accept\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"decision\":1794312000000}",
@@ -59,7 +59,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
@@ -69,7 +69,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"subagent\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"220c9e639ff8305d\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"accept\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"decision\":1794312000000}",
@@ -83,7 +83,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
@@ -94,7 +94,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"subagent\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"220c9e639ff8305d\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"accept\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"decision\":1794312000000}",
@@ -110,7 +110,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout.log",
       "text": [
-        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
+        "2026-11-10T12:00:00.000Z effective options: <plugin-root> | project=\"\" rules=\"\" language=auto classifier=haiku effortDetection=ask firstChatDetection=ask startModel=sonnet midChatModelDetection=ask subagentSuggestions=ask sessionSuggestions=ask newSessionAt=50% notifications=on stats=on openPane=off compareWith=first savingsIn=limit",
         "2026-11-10T12:00:00.000Z pick: 26 chars | now claude-opus-5-5 medium 85000 tok | first true | where here model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 47 chars | now claude-opus-5-5 medium 85000 tok | first false | where subagent model haiku effort low follows ?",
         "2026-11-10T12:00:00.000Z pick: 24 chars | now claude-opus-5-5 medium 85000 tok | first false | where keep model keep effort keep follows ?",
@@ -122,7 +122,7 @@ export default {
     {
       "path": "/home/u/.claude/mods-logs/turnout-stats.jsonl",
       "text": [
-        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
+        "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"here\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"5d88254c5989f63b\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"turn\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"model\":\"claude-opus-5-5\",\"baseline\":\"claude-opus-5-5\",\"usage\":{\"input\":1000,\"output\":2000,\"cacheRead\":30000,\"cacheWrite\":500},\"durationMs\":4000,\"week\":{\"pct\":20,\"resets\":\"2026-11-16T08:00:00Z\"}}",
         "{\"kind\":\"decision\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"where\":\"subagent\",\"from\":{\"model\":\"opus\",\"effort\":\"medium\"},\"to\":{\"model\":\"haiku\",\"effort\":\"low\"},\"outcome\":\"asked\",\"key\":\"220c9e639ff8305d\",\"classifier\":{\"model\":\"claude-haiku-5-5\",\"usage\":{\"input\":1,\"output\":1,\"cacheRead\":0,\"cacheWrite\":0},\"ms\":0}}",
         "{\"kind\":\"accept\",\"ts\":1794312000000,\"platform\":\"claude-code\",\"chat\":\"<chat>\",\"decision\":1794312000000}",
@@ -142,7 +142,7 @@ export default {
     [
       "what does this regex match",
       "",
-      "[Turnout suggests model Haiku instead of Opus and effort low instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Haiku · Low)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"model\":\"haiku\",\"effort\":\"low\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /model haiku and /effort low), then handle the prompt; on Keep as is, handle the prompt normally.]"
+      "[Turnout suggests model Sonnet instead of Opus and effort low instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Sonnet · Low)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"model\":\"sonnet\",\"effort\":\"low\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /model sonnet and /effort low), then handle the prompt; on Keep as is, handle the prompt normally.]"
     ],
     [
       "run the whole test suite and tell me what fails",

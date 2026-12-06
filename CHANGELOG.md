@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0 (2026-12-06)
+
+### Added
+- `startModel` (`sonnet`, the default, or `opus`): the model a new chat starts on unless its first task clearly needs the other. Most of the spend is the main chat, and it kept starting on Opus; now Opus is picked on the first prompt only for new logic, debugging, review or risky work, and a later prompt that needs Opus goes to an Opus subagent.
+
+- A long chat whose cache lapsed offers the prompt as a new session right away (the app's card: New session / Do it here) instead of only holding it back. The mod starts the card itself, with no turn here, so the chat is not written to the cache again; the session gets the chat's first prompt and its last ones as background. Do it here sends the prompt here as typed. Where no session can be started (a terminal, OpenCode) or the card fails, the prompt is held back as before.
+
+### Changed
+- The main chat never starts on Haiku or Fable: a Haiku pick on the first prompt goes to Sonnet, a Fable one to Opus. Subagents and sessions keep every model.
+- `newSessionAt` offers a new session only for new work. Going on with the chat's work stays here while the cache is warm (a new session would look it all up again); 77 % of the sessions offered for a continuation were turned down. A long chat whose cache lapsed is still held back before the prompt is sent.
+- The log writes the effective options only when they changed since the last session, not on every start.
+
 ## 1.2.0 (2026-12-03)
 
 ### Added
