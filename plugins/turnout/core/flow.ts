@@ -2,7 +2,7 @@
 // to change, toast and record. Claude Code's semantics (hooks/register.tsx decide()) with time, tool
 // and model names passed in, so another host (OpenCode) can run the same flow.
 import type { Level } from '../types'
-import { DECIDE_OTHER, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, knownModel, preferSession, userLang } from './router.ts'
+import { DECIDE_OTHER, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, TOLD_OTHER, allowed, chatFloor, knownModel, preferSession, userLang } from './router.ts'
 import type { Config, Model, Pick, Where } from './router.ts'
 import type { Accept, Decision } from './stats.ts'
 
@@ -52,7 +52,7 @@ export type Ctx = { cfg: Config; names: Names }
 export function finalizePick(parsed: Pick | null, c: { cfg: Config; tokens: number | undefined; window: number | undefined; isFirst: boolean; model: string }): Pick | null {
   const p = parsed && preferSession(allowed(parsed, c.cfg), { tokens: c.tokens, window: c.window }, c.cfg)
   // The first prompt of a chat has nothing to leave: only its model and effort count.
-  if (p && c.isFirst) return { ...p, where: 'here', first: { now: knownModel(c.model) } }
+  if (p && c.isFirst) return { ...chatFloor(p), where: 'here', first: { now: knownModel(c.model) } }
   const cur = knownModel(c.model)
   if (p?.where === 'here' && cur && p.model !== cur && c.cfg.midChatModelDetection !== 'off') return { ...p, other: { now: cur } }
   return p

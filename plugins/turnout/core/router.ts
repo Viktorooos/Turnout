@@ -38,14 +38,17 @@ export const SWITCHES = {
   // auto: any change but max is set with a toast (/router undo puts it back); ask: every change is asked.
   effortDetection: ['auto', 'ask', 'off'],
   firstChatDetection: ['ask', 'auto', 'off'],
+  // The model a new chat starts on unless its first task clearly needs the other one. Never Haiku:
+  // the main chat is where the person builds and has to trust the answers.
+  startModel: ['sonnet', 'opus'],
   midChatModelDetection: ['ask', 'auto', 'off'],
   // auto: the suggested subagent runs right away, with no "Where should this go?" (one line tells the user).
   subagentSuggestions: ['ask', 'auto', 'off'],
   // auto: a chat that reached newSessionAt gets no question; Claude Code offers a session card
   // (initiation offer: New session / Do it here), OpenCode starts the session itself.
   sessionSuggestions: ['ask', 'auto', 'off'],
-  // In a chat past this share of its model's context window, any prompt that would stay here is
-  // offered as a new session (every reply here re-reads the whole context).
+  // In a chat past this share of its model's context window, new work that would stay here is
+  // offered as a new session (every reply here re-reads the whole context); going on stays here.
   // 10 … 100 %; `off` is only read for old settings (the pane turns it into sessionSuggestions off).
   newSessionAt: ['50%', 'off', '10%', '20%', '30%', '40%', '60%', '70%', '80%', '90%', '100%'],
   notifications: ['on', 'off'],
@@ -263,7 +266,18 @@ export const DECIDE_OTHER = `Do not ask the user; decide yourself: use the subag
 export const RUN_SUBAGENT = 'Do not ask the user where it should go: start the subagent right away. Before it, tell the user in one sentence, in their language, that Turnout sent this to a subagent on that model and why.'
 export const TOLD_OTHER = 'Afterwards, tell the user in one sentence what you chose (the subagent or here) and why.'
 
-export const MODEL_HEAD_FIRST = 'MODEL (this is the FIRST prompt of a new chat: pick the model the whole chat should run on, by the rules below; for a greeting or an opener with no task yet, answer the current model)'
+// startModel: the first prompt picks between Sonnet and Opus only, leaning to the chosen one. A later
+// prompt that needs the other model goes to a subagent on it, so the lean costs little.
+export const MODEL_HEAD_FIRST = {
+  sonnet: 'MODEL (this is the FIRST prompt of a new chat: pick the model the whole chat should run on. It runs on sonnet unless the task clearly needs opus by the opus rule below; open-ended work or an unclear size alone is not a reason for opus here, as a later prompt that needs opus goes to an opus subagent. Never haiku or fable for the whole chat: where the rules below say haiku, answer sonnet. For a greeting or an opener with no task yet, answer sonnet)',
+  opus: 'MODEL (this is the FIRST prompt of a new chat: pick the model the whole chat should run on. It runs on opus unless the task is clearly sonnet work by the sonnet rule below. Never haiku or fable for the whole chat: where the rules below say haiku, answer sonnet. For a greeting or an opener with no task yet, answer opus)',
+} as const
+
+// The main chat never runs on Haiku or Fable from the first prompt: Haiku is not trusted with it,
+// Fable is for a subagent on the rare hardest piece.
+export function chatFloor(p: Pick): Pick {
+  return p.model === 'haiku' ? { ...p, model: 'sonnet' } : p.model === 'fable' ? { ...p, model: 'opus' } : p
+}
 
 export const MODEL_HEAD = 'MODEL (for subagent or session; for here use the current one)'
 
@@ -283,7 +297,7 @@ export function pickPrompt(text: string, c: Chat, template = TEMPLATE, host = HO
     host_reply: host.reply,
     project: conf.project.trim() || 'a software project',
     model_head: c.isFirst
-      ? conf.firstChatDetection === 'off' ? MODEL_HEAD : MODEL_HEAD_FIRST
+      ? conf.firstChatDetection === 'off' ? MODEL_HEAD : MODEL_HEAD_FIRST[conf.startModel]
       : c.hereModel && conf.midChatModelDetection !== 'off' ? MODEL_HEAD_HERE : MODEL_HEAD,
     models: c.models.join('|'),
     fable: c.models.includes('fable') ? FABLE_RULE : '',
@@ -411,12 +425,15 @@ export function compactWindow(window: number | undefined, env: { pct?: unknown; 
   return pct > 0 && pct <= 100 ? Math.round((w * pct) / 100) : w
 }
 
-// Any prompt that would stay here goes to a new session once the chat holds newSessionAt of its
-// model's context window: every reply here re-reads all of it, whatever the prompt is.
+// New work that would stay here goes to a new session once the chat holds newSessionAt of its
+// model's context window: every reply here re-reads all of it, and new work needs none of it.
+// Going on with this chat's work stays: a new session would look it all up again, and while the
+// cache is warm re-reading the chat is cheap (a long chat whose cache lapsed is held back before
+// the classifier, see coldShare). Users turned down 77 % of the sessions offered for a continuation.
 // The note is the classifier's words in the user's language (pickPrompt asks for it); English without them.
 export function preferSession(p: Pick, c: { tokens: number | undefined; window?: number }, cfg: Config): Pick {
   const share = longShare(c, cfg)
-  if (p.where !== 'here' || !share) return p
+  if (p.where !== 'here' || !share || (p.work !== 'new' && p.follows !== 'new')) return p
   const note = p.note || `chat at ${share}% of context`
   return sessionFloor({ ...p, where: 'session', long: true, why: p.why ? `${p.why}, ${note}` : note })
 }

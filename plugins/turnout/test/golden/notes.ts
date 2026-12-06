@@ -5,7 +5,7 @@ export default {
       [
         "run the whole test suite and tell me what fails",
         "",
-        "[Turnout suggests model Haiku instead of Opus and effort low instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Haiku · Low)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"model\":\"haiku\",\"effort\":\"low\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /model haiku and /effort low), then handle the prompt; on Keep as is, handle the prompt normally.]"
+        "[Turnout suggests model Sonnet instead of Opus and effort low instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Sonnet · Low)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"model\":\"sonnet\",\"effort\":\"low\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /model sonnet and /effort low), then handle the prompt; on Keep as is, handle the prompt normally.]"
       ]
     ],
     "toasts": [],
@@ -166,11 +166,7 @@ export default {
   },
   "ask-session-long": {
     "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[ACTION FIRST, before any other step: call the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Where should this go?\" with the reason in one sentence) with the options \"New session (Opus · medium)\", \"Subagent (Opus · medium)\", \"Do it here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Turnout suggests running this prompt in a new session (Opus · medium), because: fits the task, chat at 75% of context. This chat currently runs at effort medium. Then: new session = call start_session right away with initiation \"user_asked\", context \"fresh\", model \"claude-opus-5-5\", effort \"medium\", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went. Subagent = call the Agent tool with model \"opus\" and effort \"medium\" and have it return only a short result. \"Do it here\" = continue normally.]"
-      ]
+      "run the whole test suite and tell me what fails"
     ],
     "toasts": [],
     "sets": []
@@ -180,10 +176,10 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task · /router undo"
+      "Model: Sonnet (was Opus), Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
-      "haiku",
+      "sonnet",
       "low"
     ]
   },
@@ -244,6 +240,17 @@ export default {
         "run the whole test suite and tell me what fails",
         "",
         "[Turnout: this prompt belongs to this chat but fits Sonnet · medium better than this chat's Opus, because: fits the task. This chat currently runs at effort medium. Switching this chat's model would break its prompt cache, so never switch this chat's model for it. Do not ask the user; decide yourself: use the subagent only when it is worth it: a larger self-contained piece of work that needs the other model (for example hard design or debugging on a weaker chat model, or long mechanical work on a strong one); a quick question, a short answer or a short message stays here. Subagent = call the Agent tool with model \"sonnet\" and effort \"medium\"; it does not see this chat, so give it everything it needs from this chat in its prompt, and have it return only a short result. Here = handle the prompt normally. Afterwards, tell the user in one sentence what you chose (the subagent or here) and why.]"
+      ]
+    ],
+    "toasts": [],
+    "sets": []
+  },
+  "auto-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
       ]
     ],
     "toasts": [],
@@ -337,11 +344,7 @@ export default {
   },
   "auto-session-long": {
     "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[ACTION FIRST, before any other step: call the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Where should this go?\" with the reason in one sentence) with the options \"New session (Opus · medium)\", \"Subagent (Opus · medium)\", \"Do it here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Turnout suggests running this prompt in a new session (Opus · medium), because: fits the task, chat at 75% of context. This chat currently runs at effort medium. Then: new session = call start_session right away with initiation \"user_asked\", context \"fresh\", model \"claude-opus-5-5\", effort \"medium\", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went. Subagent = call the Agent tool with model \"opus\" and effort \"medium\" and have it return only a short result. \"Do it here\" = continue normally.]"
-      ]
+      "run the whole test suite and tell me what fails"
     ],
     "toasts": [],
     "sets": []
@@ -351,10 +354,10 @@ export default {
       "run the whole test suite and tell me what fails"
     ],
     "toasts": [
-      "Model: Haiku (was Opus), Effort: Low (was Medium), fits the task · /router undo"
+      "Model: Sonnet (was Opus), Effort: Low (was Medium), fits the task · /router undo"
     ],
     "sets": [
-      "haiku",
+      "sonnet",
       "low"
     ]
   },
@@ -422,6 +425,17 @@ export default {
     "toasts": [
       "Subagent: Sonnet · Medium, fits the task"
     ],
+    "sets": []
+  },
+  "auto-mid-ask-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
+      ]
+    ],
+    "toasts": [],
     "sets": []
   },
   "auto-mid-ask-here-mid-turn": {
@@ -512,11 +526,7 @@ export default {
   },
   "auto-mid-ask-session-long": {
     "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[ACTION FIRST, before any other step: call the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Where should this go?\" with the reason in one sentence) with the options \"New session (Opus · medium)\", \"Subagent (Opus · medium)\", \"Do it here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Turnout suggests running this prompt in a new session (Opus · medium), because: fits the task, chat at 75% of context. This chat currently runs at effort medium. Then: new session = call start_session right away with initiation \"user_asked\", context \"fresh\", model \"claude-opus-5-5\", effort \"medium\", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went. Subagent = call the Agent tool with model \"opus\" and effort \"medium\" and have it return only a short result. \"Do it here\" = continue normally.]"
-      ]
+      "run the whole test suite and tell me what fails"
     ],
     "toasts": [],
     "sets": []
@@ -646,7 +656,7 @@ export default {
     ],
     "toasts": [],
     "sets": [
-      "haiku",
+      "sonnet",
       "low"
     ]
   },
@@ -701,6 +711,17 @@ export default {
         "run the whole test suite and tell me what fails",
         "",
         "[ACTION FIRST, before any other step: call the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Where should this go?\" with the reason in one sentence) with the options \"Subagent (Sonnet · medium)\", \"Stay here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Turnout: this prompt belongs to this chat but fits Sonnet · medium better than this chat's Opus, because: fits the task. This chat currently runs at effort medium. Switching this chat's model would break its prompt cache, so never switch this chat's model for it. Then: Subagent = call the Agent tool with model \"sonnet\" and effort \"medium\"; it does not see this chat, so give it everything it needs from this chat in its prompt, and have it return only a short result. \"Stay here\" = continue normally.]"
+      ]
+    ],
+    "toasts": [],
+    "sets": []
+  },
+  "auto-quiet-here-max": {
+    "sent": [
+      [
+        "run the whole test suite and tell me what fails",
+        "",
+        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
       ]
     ],
     "toasts": [],
@@ -788,44 +809,7 @@ export default {
   },
   "auto-quiet-session-long": {
     "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[ACTION FIRST, before any other step: call the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Where should this go?\" with the reason in one sentence) with the options \"New session (Opus · medium)\", \"Subagent (Opus · medium)\", \"Do it here\", the recommended one first, written in the user's language (the language of this prompt). Do not answer or start the task until the user has picked one. Turnout suggests running this prompt in a new session (Opus · medium), because: fits the task, chat at 75% of context. This chat currently runs at effort medium. Then: new session = call start_session right away with initiation \"user_asked\", context \"fresh\", model \"claude-opus-5-5\", effort \"medium\", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know; here, say in one line where the work went. Subagent = call the Agent tool with model \"opus\" and effort \"medium\" and have it return only a short result. \"Do it here\" = continue normally.]"
-      ]
-    ],
-    "toasts": [],
-    "sets": []
-  },
-  "auto-here-max": {
-    "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
-      ]
-    ],
-    "toasts": [],
-    "sets": []
-  },
-  "auto-mid-ask-here-max": {
-    "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
-      ]
-    ],
-    "toasts": [],
-    "sets": []
-  },
-  "auto-quiet-here-max": {
-    "sent": [
-      [
-        "run the whole test suite and tell me what fails",
-        "",
-        "[Turnout suggests effort max instead of medium for this prompt, because: fits the task. Before doing anything, ask the user with the AskUserQuestion tool (load it with ToolSearch \"select:AskUserQuestion\" if it is not loaded; if it is not available, ask in one line with numbered options and wait) (header \"Turnout\", the question \"Switch?\" with the reason in one sentence) with the options \"Switch (Max)\", \"Keep as is\", the recommended one first. Write the question and options in the user's language (the language of this prompt). On Switch, call the mcp__turnout__switch tool with {\"effort\":\"max\"} (load it with ToolSearch \"select:mcp__turnout__switch\" if it is not loaded; never set_session_model or set_session_effort, which refuse this chat; if the tool fails, tell the user in one line to run /effort max), then handle the prompt; on Keep as is, handle the prompt normally.]"
-      ]
+      "run the whole test suite and tell me what fails"
     ],
     "toasts": [],
     "sets": []

@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, allowed, sessionFloor, toConfig, SWITCHES } from '../core/router.ts'
+import { chatFloor, bypassed, shellInput, typed, pickPrompt, TEMPLATE, claudeDir, compactWindow, promptKey, quickReply, describeOptions, isRedo, optionSources, parsePick, preferSession, allowed, sessionFloor, toConfig, SWITCHES } from '../core/router.ts'
 
 // Canned classifier replies; nothing here calls a real model.
 const PICK = {
@@ -218,7 +218,7 @@ test('modelMode ask: does not switch, tells Claude to offer it', { options: { mo
   await start($)
   await submit($, 'run the tests')
   expect(seen.sets).toEqual([])
-  expect(seen.sent[0]).toMatch(/^run the tests\n\n\[Turnout suggests model Haiku instead of Opus and effort low instead of medium/)
+  expect(seen.sent[0]).toMatch(/^run the tests\n\n\[Turnout suggests model Sonnet instead of Opus and effort low instead of medium/)
 })
 
 test('modelMode off: the model is never judged', { options: { modelMode: 'off' } } as any, async ($: any, on: any) => {
@@ -323,12 +323,12 @@ test('/router off, on and status', async ($: any, on: any) => {
 })
 
 test('first prompt: an empty session model falls back to the model setting (auto)', { options: { effortMode: 'auto', modelMode: 'auto' } } as any, async ($: any, on: any) => {
-  const seen = engine(on, '{"where": "here", "model": "haiku", "effort": "low", "why": "short message"}', { isFirst: true, model: '', rows: [MODEL_ROW] })
+  const seen = engine(on, '{"where": "here", "model": "sonnet", "effort": "low", "why": "short message"}', { isFirst: true, model: '', rows: [MODEL_ROW] })
   await start($)
   await submit($, 'write a message wishing a colleague a nice day')
   expect(seen.prompts[0]).toMatch(/The chat now: model opus,/)
-  expect(seen.sets).toEqual(['haiku', 'low'])
-  expect(seen.toasts.join(' ')).toMatch(/Model: Haiku \(was Opus\), Effort: Low \(was Medium\), short message/)
+  expect(seen.sets).toEqual(['sonnet', 'low'])
+  expect(seen.toasts.join(' ')).toMatch(/Model: Sonnet \(was Opus\), Effort: Low \(was Medium\), short message/)
 })
 
 test('first prompt with an unknown model: the model is left alone', async ($: any, on: any) => {
@@ -369,16 +369,16 @@ test('classifier opus: the routing call runs on Opus', { options: { classifier: 
 })
 
 test('ask: one dialog for model and effort, nothing switched', { options: { effortDetection: 'ask' } } as any, async ($: any, on: any) => {
-  const seen = engine(on, '{"where": "here", "model": "haiku", "effort": "low", "why": "short message"}', { isFirst: true, rows: [MODEL_ROW] })
+  const seen = engine(on, '{"where": "here", "model": "sonnet", "effort": "low", "why": "short message"}', { isFirst: true, rows: [MODEL_ROW] })
   await start($)
   await submit($, 'write a message wishing a colleague a nice day')
   expect(seen.sets).toEqual([])
   expect(seen.toasts).toEqual([])
-  expect(seen.sent[0]).toMatch(/suggests model Haiku instead of Opus and effort low instead of medium/)
+  expect(seen.sent[0]).toMatch(/suggests model Sonnet instead of Opus and effort low instead of medium/)
   expect(seen.sent[0]).toMatch(/AskUserQuestion/)
-  expect(seen.sent[0]).toMatch(/"Switch \(Haiku · Low\)", "Keep as is"/)
-  expect(seen.sent[0]).toMatch(/On Switch, call the mcp__turnout__switch tool with \{"model":"haiku","effort":"low"\}/)
-  expect(seen.sent[0]).toMatch(/tell the user in one line to run \/model haiku and \/effort low/)
+  expect(seen.sent[0]).toMatch(/"Switch \(Sonnet · Low\)", "Keep as is"/)
+  expect(seen.sent[0]).toMatch(/On Switch, call the mcp__turnout__switch tool with \{"model":"sonnet","effort":"low"\}/)
+  expect(seen.sent[0]).toMatch(/tell the user in one line to run \/model sonnet and \/effort low/)
   expect(seen.sent[0]).not.toMatch(/set_session_model "/)
 })
 
@@ -989,19 +989,19 @@ function statsLines(seen: Seen) {
 const TURN_DONE = { answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' }
 
 test('stats: a routed first prompt and its turn are noted, priced against the model the chat began on', { options: { firstChatDetection: 'auto', effortDetection: 'auto' } } as any, async ($: any, on: any) => {
-  const seen = engine(on, '{"where": "here", "model": "haiku", "effort": "low", "why": "quick"}', { isFirst: true })
-  on('turn.complete', () => ({ text: '', usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: 'claude-haiku-5-5' } }))
+  const seen = engine(on, '{"where": "here", "model": "sonnet", "effort": "low", "why": "quick"}', { isFirst: true })
+  on('turn.complete', () => ({ text: '', usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: 'claude-sonnet-5-5' } }))
   await start($)
   await submit($, 'what does this regex match')
   await $.turn.complete(TURN_DONE)
   const [d, t] = statsLines(seen)
-  expect(d).toMatchObject({ kind: 'decision', platform: 'claude-code', where: 'here', from: { model: 'opus', effort: 'medium' }, to: { model: 'haiku', effort: 'low' }, outcome: 'applied' })
+  expect(d).toMatchObject({ kind: 'decision', platform: 'claude-code', where: 'here', from: { model: 'opus', effort: 'medium' }, to: { model: 'sonnet', effort: 'low' }, outcome: 'applied' })
   expect(d.classifier).toEqual({ model: 'claude-haiku-5-5', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, ms: 0 })
-  expect(t).toMatchObject({ kind: 'turn', model: 'claude-haiku-5-5', baseline: 'claude-opus-5-5', usage: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } })
+  expect(t).toMatchObject({ kind: 'turn', model: 'claude-sonnet-5-5', baseline: 'claude-opus-5-5', usage: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } })
   expect(t.chat).toBe(d.chat)
   await $.ui.render({ component: 'SessionMode', surface: 'terminal', props: { modes: [] } })
   // The model the router holds, and no saving.
-  expect(seen.modes.at(-1)).toEqual(['Haiku'])
+  expect(seen.modes.at(-1)).toEqual(['Sonnet'])
 })
 
 test('stats: the decision keeps what the classifier read as follows, the turn its duration', { options: { firstChatDetection: 'auto', effortDetection: 'auto' } } as any, async ($: any, on: any) => {
@@ -1296,10 +1296,13 @@ test('preferSession: new work at the threshold share of the window goes to a ses
   expect(at(102_000, 0).where).toBe('session')
 })
 
-test('preferSession: any prompt that stays here goes to a session once the chat is long, another pick stays as it is', () => {
+test('preferSession: only new work goes to a session once the chat is long; going on and another pick stay as they are', () => {
   const cfg = toConfig({})
-  expect(preferSession(pickOf('continue'), { tokens: 180_000, window: 200_000 }, cfg).where).toBe('session')
-  expect(preferSession(pickOf(), { tokens: 180_000, window: 200_000 }, cfg).where).toBe('session')
+  // Going on with this chat's work stays: a new session would look it all up again.
+  expect(preferSession(pickOf('continue'), { tokens: 180_000, window: 200_000 }, cfg)).toEqual(pickOf('continue'))
+  expect(preferSession(pickOf(), { tokens: 180_000, window: 200_000 }, cfg).where).toBe('here')
+  // A prompt the classifier read as a new topic counts as new work even when its work field says continue.
+  expect(preferSession({ ...pickOf('continue'), follows: 'new' }, { tokens: 180_000, window: 200_000 }, cfg).where).toBe('session')
   const sub = { ...pickOf('new'), where: 'subagent' as const }
   expect(preferSession(sub, { tokens: 180_000, window: 200_000 }, cfg)).toEqual(sub)
   expect(preferSession(pickOf('new'), { tokens: undefined, window: 200_000 }, cfg).where).toBe('here')
@@ -1363,13 +1366,29 @@ test('newSessionAt: new work in a long chat is offered as a new session', async 
   expect(t).toMatch(/60 ?%/)
 })
 
-test('newSessionAt: a continuation in a long chat is offered as a new session too', async ($: any, on: any) => {
+test('newSessionAt: a continuation in a long chat stays here, with no session offered', async ($: any, on: any) => {
   const seen = engine(on, HERE_GO_ON, { usage: { tokens: 180_000, window: 200_000 } })
   await start($)
   await submit($, 'the chart is cut off on small phones, fix it')
-  const t = seen.sent[0] ?? ''
-  expect(t).toMatch(/start_session/)
-  expect(t).toMatch(/90 ?%/)
+  expect(seen.sent[0] ?? '').not.toMatch(/start_session/)
+})
+
+test('startModel: the first prompt picks Sonnet or Opus for the chat, never Haiku or Fable', () => {
+  const first = (model: string) => chatFloor(parsePick(`{"where": "here", "model": "${model}", "effort": "low", "why": "x"}`)!).model
+  expect([first('haiku'), first('sonnet'), first('opus'), first('fable')]).toEqual(['sonnet', 'sonnet', 'opus', 'opus'])
+  const c = { first: '', recent: [], reply: '', model: 'claude-opus-5-5', now: 'medium' as const, tokens: undefined, isFirst: true, models: ['haiku', 'sonnet', 'opus'] as const }
+  expect(toConfig({}).startModel).toBe('sonnet')
+  expect(pickPrompt('fix the login bug', { ...c, conf: toConfig({ firstChatDetection: 'auto' }) })).toMatch(/runs on sonnet unless the task clearly needs opus/)
+  expect(pickPrompt('fix the login bug', { ...c, conf: toConfig({ firstChatDetection: 'auto', startModel: 'opus' }) })).toMatch(/runs on opus unless the task is clearly sonnet work/)
+  // A later prompt keeps the old wording: the lean is for the chat's model only.
+  expect(pickPrompt('fix the login bug', { ...c, isFirst: false, conf: toConfig({}) })).not.toMatch(/runs on sonnet unless/)
+})
+
+test('startModel: a Haiku pick on the first prompt switches the chat to Sonnet', { options: { firstChatDetection: 'auto', effortDetection: 'auto' } } as any, async ($: any, on: any) => {
+  const seen = engine(on, '{"where": "here", "model": "haiku", "effort": "low", "why": "short message"}', { isFirst: true, rows: [MODEL_ROW] })
+  await start($)
+  await submit($, 'write a short thank-you note')
+  expect(seen.sets[0]).toBe('sonnet')
 })
 
 test('newSessionAt: new work in a big window that is not yet full stays here', async ($: any, on: any) => {
@@ -1576,8 +1595,8 @@ test('the share counts against where the engine compacts, not the whole window',
 
 // A long chat whose cache lapsed: sending the prompt here would write the whole chat to the cache
 // again just to offer the new session, so it is held back before it enters (nothing is read).
-async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number } = {}) {
-  const opts = { now: 0, usage: { tokens: o.tokens ?? 120_000, window: 200_000 }, files: FULL({ sessionSuggestions: 'auto' }) }
+async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number; tools?: string[]; surfaces?: string[]; card?: string | null } = {}) {
+  const opts = { now: 0, usage: { tokens: o.tokens ?? 120_000, window: 200_000 }, files: FULL({ sessionSuggestions: 'auto' }), tools: o.tools, surfaces: o.surfaces }
   const seen = engine(on, HERE_NEW, opts)
   const fills: string[] = []
   on('prompt.fill', (_: unknown, e: any) => {
@@ -1585,14 +1604,52 @@ async function coldChat($: any, on: any, o: { tokens?: number; afterMin?: number
     return { isFilled: true }
   })
   on('turn.complete', () => ({ text: '', usage: { input_tokens: 1, output_tokens: 1, model: 'claude-opus-5-5' } }))
+  const calls = o.card === undefined ? [] : sessionCard(on, o.card)
   await start($)
   await $.turn.complete(TURN_DONE)
   opts.now = (o.afterMin ?? 6) * 60_000
-  return { seen, fills }
+  return { seen, fills, calls }
 }
 
-test('long chat, cache lapsed: the prompt is held back, put back as typed and a toast says why', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
-  const { seen, fills } = await coldChat($, on)
+// Where the app can start a session, the mod offers it itself (no turn here, nothing read again).
+function sessionCard(on: any, answer: string | null) {
+  const calls: any[] = []
+  on('tool.call', (_: unknown, e: any) => {
+    calls.push(e)
+    return answer === null ? { deny: 'no' } : { result: { text: answer }, text: answer }
+  })
+  return calls
+}
+
+test('long chat, cache lapsed: the mod offers a new session itself and the prompt goes there', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills, calls } = await coldChat($, on, { card: 'The user chose New session: started local_abc123.' })
+  await submit($, 'now add a favourites screen')
+  expect(calls.length).toBe(1)
+  expect(calls[0]).toMatchObject({ tool: 'mcp__ccd_session__start_session', prompt: 'now add a favourites screen', initiation: 'offer', context: 'fresh' })
+  expect(calls[0].background).toMatch(/cache had lapsed/)
+  expect(seen.sent).toEqual([])
+  expect(seen.prompts).toEqual([])
+  expect(fills).toEqual([])
+  expect(seen.toasts.join(' ')).toMatch(/went to a new session/)
+})
+
+test('long chat, cache lapsed: Do it here on the card sends the prompt here as typed, past the router', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { card: 'The user chose Do it here.' })
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual(['now add a favourites screen'])
+  expect(seen.prompts).toEqual([])
+  expect(fills).toEqual([])
+})
+
+test('long chat, cache lapsed: a card that fails falls back to holding the prompt back', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { card: null })
+  await submit($, 'now add a favourites screen')
+  expect(seen.sent).toEqual([])
+  expect(fills).toEqual(['now add a favourites screen'])
+})
+
+test('long chat, cache lapsed, no app to start a session: the prompt is held back, put back as typed and a toast says why', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+  const { seen, fills } = await coldChat($, on, { tools: [], surfaces: ['terminal'] })
   await submit($, 'now add a favourites screen')
   expect(seen.sent).toEqual([])
   expect(seen.prompts).toEqual([])
@@ -1601,7 +1658,7 @@ test('long chat, cache lapsed: the prompt is held back, put back as typed and a 
 })
 
 test('long chat, cache lapsed: Enter on the put-back prompt sends it here, past the router', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
-  const { seen, fills } = await coldChat($, on)
+  const { seen, fills } = await coldChat($, on, { tools: [], surfaces: ['terminal'] })
   await submit($, 'now add a favourites screen')
   await submit($, 'now add a favourites screen')
   expect(seen.sent).toEqual(['now add a favourites screen'])

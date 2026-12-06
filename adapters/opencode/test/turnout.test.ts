@@ -510,9 +510,9 @@ test('newSessionAt: without a listed window the chat counts against 200k', async
   assert.match(said(await send(hooks, S, 'now add a favourites screen')), /75% of context/)
 })
 
-test('newSessionAt: past the share a continuation is offered as a new session too; the option off stays here', async () => {
+test('newSessionAt: past the share a continuation stays here, as does new work with the option off', async () => {
   const goOn = await setup({ reply: HERE_NEW.replace('"new"', '"continue"'), history: longChat(180_000), providers: withWindow(200_000) })
-  assert.match(said(await send(goOn.hooks, S, 'fix it')), /"New session \(claude-opus-5-5 · medium\)"/)
+  assert.doesNotMatch(said(await send(goOn.hooks, S, 'fix it')), /New session/)
   const off = await fromFile({ reply: HERE_NEW, history: longChat(180_000), providers: withWindow(200_000) }, { newSessionAt: 'off' })
   assert.equal(said(await send(off.hooks, S, 'now add a favourites screen')), 'now add a favourites screen')
 })

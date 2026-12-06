@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ConfigRow, EngineInterface, PromptSubmitInput, Register, SessionMessage } from 'claude-code'
 
 import type { LastDecision, Level } from '../types'
-import { ALL_MODELS, BASE_MODELS, claudeDir, pickLine, shellInput, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
+import { ALL_MODELS, BASE_MODELS, chatFloor, claudeDir, pickLine, shellInput, quickReply, DECIDE_OTHER, DEFAULT_WINDOW, above, compactWindow, isRedo, promptKey, LEVELS, MODEL_NAMES, MODELS, NAMES, RUN_SUBAGENT, SWITCHES, CLASSIFIERS, OPTIONS, allowed, asLevel, compareTarget, preferSession, clip, describeOptions, knownModel, norm, optionsLine, parseFollows, parsePick, pickPrompt, TOLD_OTHER, toConfig, typed, userLang } from '../core/router.ts'
 import type { Chat, Config, Follows, Model, Option, Pick, Switch, Where } from '../core/router.ts'
 import { longShare } from '../core/router.ts'
 import { ASK_LOAD, OFFER_THEN } from '../core/flow.ts'
@@ -425,7 +425,7 @@ async function pick($: EngineInterface, text: string, now: Level | ''): Promise<
   const isFirst = !messages.some(m => m.role === 'assistant')
   await log($, 'pick', `${text.length} chars | now ${model || '?'} ${now || '?'} ${tokens ?? '?'} tok | first ${isFirst} | ${pickLine(r.text)}`)
   // The first prompt of a chat has nothing to leave: only its model and effort count.
-  if (p && isFirst) return { ...p, where: 'here', first: { now: knownModel(model) } }
+  if (p && isFirst) return { ...chatFloor(p), where: 'here', first: { now: knownModel(model) } }
   const cur = knownModel(model)
   if (p?.where === 'here' && cur && p.model !== cur && cfg.midChatModelDetection !== 'off') return { ...p, other: { now: cur } }
   return p
@@ -761,6 +761,33 @@ async function coldShare($: EngineInterface): Promise<number> {
   }
 }
 
+// A long chat whose cache lapsed: the mod itself offers the prompt as a new session (the app's card:
+// New session / Do it here), with no turn here, so the chat is not written to the cache again. The
+// handover is what the classifier would read: the chat's first prompt and its last ones. 'session':
+// it started; 'here': Do it here, or an answer that does not say it started (the prompt then runs
+// here rather than being lost); null: no card (no tool, a failure), the caller holds the prompt back.
+const SESSION_TOOL = 'mcp__ccd_session__start_session'
+async function offerCold($: EngineInterface, text: string, cold: number): Promise<'session' | 'here' | null> {
+  try {
+    if (!(await canStartSession($))) return null
+    const tool = (await $.tool.list()).find(t => /(^|__)start_session$/.test(t.name))?.name ?? SESSION_TOOL
+    const users = (await $.session.messages()).filter(m => m.role === 'user').map(m => typed(m.text)).filter(Boolean)
+    const background = [
+      `Moved from a chat at ${cold} % of context whose prompt cache had lapsed.`,
+      users[0] ? `That chat began with: ${clip(users[0], 400)}` : '',
+      ...users.slice(1).slice(-3).map(u => `Later in it: ${clip(u, 200)}`),
+    ].filter(Boolean).join('\n')
+    const r = await $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'offer', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
+    if (failed(r)) return null
+    const o = r as { text?: unknown; result?: unknown }
+    const said = `${typeof o.text === 'string' ? o.text : ''} ${JSON.stringify(o.result ?? '')}`
+    return /do it here/i.test(said) || !/\b(started|starting|running)\b|local_/i.test(said) ? 'here' : 'session'
+  } catch (err) {
+    await log($, 'cold offer', err)
+    return null
+  }
+}
+
 // Works out the prompt to send; the hook sends it, so a failure here never loses the prompt.
 async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptSubmitInput | { drop: string }> {
   if (!enabled || e.command || e.isMeta) return e
@@ -778,6 +805,13 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
   // then sends it here past the router (a leading "!" would start Claude Code's bash mode).
   const cold = e.turnId || cfg.sessionSuggestions === 'off' ? 0 : await coldShare($)
   if (cold) {
+    const picked = await offerCold($, text, cold)
+    if (picked === 'session') {
+      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: this prompt went to a new session`)
+      return { drop: 'sent to a new session' }
+    }
+    // Do it here: on as typed, past the router, like /router skip.
+    if (picked === 'here') return e
     const kept = await $.prompt.fill({ text, mode: 'replace' }).then(() => true, async err => (await log($, 'cold', err), false))
     if (kept) {
       skipNext = true
@@ -899,6 +933,7 @@ const LABELS: Record<Option, string> = {
   classifier: 'Classifier model',
   effortDetection: 'Effort detection',
   firstChatDetection: 'First-chat model',
+  startModel: 'Start model',
   midChatModelDetection: 'Mid-chat model',
   subagentSuggestions: 'Subagent suggestions',
   sessionSuggestions: 'Session suggestions',
@@ -926,6 +961,7 @@ const CHOICES = [
 const RECOMMENDED: Record<string, string> = {
   enabled: 'on',
   firstChatDetection: 'ask',
+  startModel: 'sonnet',
   midChatModelDetection: 'ask',
   effortDetection: 'ask',
   subagentSuggestions: 'ask',
@@ -1037,8 +1073,13 @@ async function loadOptions($: EngineInterface) {
   cfg = toConfig(opts)
   void loadHistory($)
   if (cfgNote) await log($, 'options', cfgNote)
-  // Once per session, so the log shows what this copy of the mod really goes by.
-  await log($, 'effective options', `${$.plugin.root} | ${optionsLine(opts)}`)
+  // Only when they changed since the last session's line, so the log shows what this copy of the mod
+  // really goes by without one line per session start (half the log was these lines).
+  const line = `${$.plugin.root} | ${optionsLine(opts)}`
+  if ((await $.store.get('loggedOptions').catch(() => undefined)) !== line) {
+    await log($, 'effective options', line)
+    await $.store.set('loggedOptions', line).catch(() => {})
+  }
 }
 
 // The chat's last request read or wrote its prompt cache: when (the transcript's time of the last
@@ -1961,6 +2002,7 @@ export const register: Register = (on, options) => {
     const main: Setting[] = [
       { key: 'enabled', icon: 'route', name: 'Router', what: 'Picks the cheapest model and effort that can handle each prompt.', values: same(['on', 'off']), now: () => (enabled ? 'on' : 'off'), pick: v => setEnabled($, v === 'on') },
       opt('firstChatDetection', 'spark', 'Model for a new chat', 'On your first prompt, suggests a better model. Ask: you confirm. Auto: it just switches.'),
+      opt('startModel', 'spark', 'Start model', 'The model a new chat starts on unless its first task clearly needs the other. Never Haiku for the main chat.'),
       opt('midChatModelDetection', 'swap', 'Model mid-chat', 'When a later prompt needs a different model, offers to switch or to hand it to a subagent.'),
       opt('effortDetection', 'gauge', 'Effort', 'Raises or lowers the thinking effort to fit the prompt. Auto: by itself, with a note (/router undo puts it back); only max is asked. Ask: you confirm every change.'),
       opt('subagentSuggestions', 'branch', 'Subagents', 'Sends a side task to a cheaper subagent instead of switching this chat.'),
@@ -2043,7 +2085,7 @@ export const register: Register = (on, options) => {
     // On the app surfaces Settings is three cards, each in a colour of its own: the router's switch, the
     // model and effort choices, the session ones. Each has an icon heading with a line of its current values.
     const SETTING_GROUPS = [
-      { key: 'model', name: 'Model & effort', icon: 'sliders' as CardIcon, color: BLUE, keys: ['firstChatDetection', 'midChatModelDetection', 'effortDetection', 'subagentSuggestions'] },
+      { key: 'model', name: 'Model & effort', icon: 'sliders' as CardIcon, color: BLUE, keys: ['firstChatDetection', 'startModel', 'midChatModelDetection', 'effortDetection', 'subagentSuggestions'] },
       { key: 'session', name: 'Session', icon: 'window' as CardIcon, color: TEAL, keys: ['newSessionAt', 'sessionSuggestions', 'notifications'] },
     ]
     const settingRows = main.flatMap((x, i) => [i ? rule(`rule-${x.key}`, false) : null, setting(x, i)])
