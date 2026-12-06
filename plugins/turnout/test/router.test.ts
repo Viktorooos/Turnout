@@ -1641,11 +1641,13 @@ test('long chat, cache lapsed: Do it here on the card sends the prompt here as t
   expect(fills).toEqual([])
 })
 
-test('long chat, cache lapsed: a card that fails falls back to holding the prompt back', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
+test('long chat, cache lapsed: a card that fails sends the prompt here with a note to offer the new session', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {
   const { seen, fills } = await coldChat($, on, { card: null })
   await submit($, 'now add a favourites screen')
-  expect(seen.sent).toEqual([])
-  expect(fills).toEqual(['now add a favourites screen'])
+  expect(seen.sent.length).toBe(1)
+  expect(seen.sent[0]).toMatch(/^now add a favourites screen\n\n\[Turnout: .*cache lapsed.*start_session right away with initiation "offer"/s)
+  expect(fills).toEqual([])
+  expect(seen.toasts.join(' ')).toMatch(/Claude will offer a new session/)
 })
 
 test('long chat, cache lapsed, no app to start a session: the prompt is held back, put back as typed and a toast says why', saved({ sessionSuggestions: 'auto' }), async ($: any, on: any) => {

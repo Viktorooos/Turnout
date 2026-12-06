@@ -765,9 +765,10 @@ async function coldShare($: EngineInterface): Promise<number> {
 // New session / Do it here), with no turn here, so the chat is not written to the cache again. The
 // handover is what the classifier would read: the chat's first prompt and its last ones. 'session':
 // it started; 'here': Do it here, or an answer that does not say it started (the prompt then runs
-// here rather than being lost); null: no card (no tool, a failure), the caller holds the prompt back.
+// here rather than being lost); 'failed': the app can start sessions but the card call failed, so
+// Claude offers it; null: no app to start one, the caller holds the prompt back.
 const SESSION_TOOL = 'mcp__ccd_session__start_session'
-async function offerCold($: EngineInterface, text: string, cold: number): Promise<'session' | 'here' | null> {
+async function offerCold($: EngineInterface, text: string, cold: number): Promise<'session' | 'here' | 'failed' | null> {
   try {
     if (!(await canStartSession($))) return null
     const tool = (await $.tool.list()).find(t => /(^|__)start_session$/.test(t.name))?.name ?? SESSION_TOOL
@@ -778,15 +779,22 @@ async function offerCold($: EngineInterface, text: string, cold: number): Promis
       ...users.slice(1).slice(-3).map(u => `Later in it: ${clip(u, 200)}`),
     ].filter(Boolean).join('\n')
     const r = await $.tool.call({ tool, title: clip(text, 60), prompt: text, background, initiation: 'offer', context: 'fresh' } as Parameters<EngineInterface['tool']['call']>[0])
-    if (failed(r)) return null
+    if (failed(r)) {
+      await log($, 'cold offer', JSON.stringify(r).slice(0, 300))
+      return 'failed'
+    }
     const o = r as { text?: unknown; result?: unknown }
     const said = `${typeof o.text === 'string' ? o.text : ''} ${JSON.stringify(o.result ?? '')}`
     return /do it here/i.test(said) || !/\b(started|starting|running)\b|local_/i.test(said) ? 'here' : 'session'
   } catch (err) {
     await log($, 'cold offer', err)
-    return null
+    return 'failed'
   }
 }
+
+// The card could not be drawn from the mod: Claude offers the session instead (this one turn reads the chat again).
+const coldSessionNote = (cold: number) =>
+  `Turnout: this chat is at ${cold} % of context and its prompt cache lapsed, so offer a new session for this prompt before any other step: call start_session right away with initiation "offer", context "fresh", use_worktree true only when the task changes code, prompt = the task from this message, background = what it needs to know from this chat; ${OFFER_THEN}`
 
 // Works out the prompt to send; the hook sends it, so a failure here never loses the prompt.
 async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptSubmitInput | { drop: string }> {
@@ -812,6 +820,10 @@ async function decide($: EngineInterface, e: PromptSubmitInput): Promise<PromptS
     }
     // Do it here: on as typed, past the router, like /router skip.
     if (picked === 'here') return e
+    if (picked === 'failed') {
+      await $.ui.toast(`Cache expired and the chat is at ${cold} % of context: Claude will offer a new session`)
+      return { ...e, text: `${e.text}\n\n[${coldSessionNote(cold)}]` }
+    }
     const kept = await $.prompt.fill({ text, mode: 'replace' }).then(() => true, async err => (await log($, 'cold', err), false))
     if (kept) {
       skipNext = true
