@@ -1630,5 +1630,53 @@
     "hereModel": true,
     "id": "ctx_continue",
     "prompt": "the chart should also show the target weight as a dashed line"
+  },
+  {
+    "id": "f_advice",
+    "prompt": "co bys delal v me situaci cekam na testera ktery si to musi proklikat ale zitra musi byt release venku",
+    "isFirst": true,
+    "first": "",
+    "recent": [],
+    "reply": "",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "tokens": 18000,
+    "project": "a Kotlin Multiplatform app (Android, iOS) for vet consultations and a pet shop"
+  },
+  {
+    "id": "f_spec",
+    "prompt": "a pochopil jsem zadani spravne? Ahoj, poprosím v pay screen načítat i kód samotný kromě url start stránky, stačí ho před-vyplnit do inputu kódu",
+    "isFirst": true,
+    "first": "",
+    "recent": [],
+    "reply": "",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "tokens": 18000,
+    "project": "a Kotlin Multiplatform app (Android, iOS) for vet consultations and a pet shop"
+  },
+  {
+    "id": "f_reply",
+    "prompt": "napiš odpověď klientovi, že Tomáš mi odpověděl k bodu 3 a zbytek pošlu zítra",
+    "isFirst": true,
+    "first": "",
+    "recent": [],
+    "reply": "",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "tokens": 18000,
+    "project": "a Kotlin Multiplatform app (Android, iOS) for vet consultations and a pet shop"
+  },
+  {
+    "id": "f_repo",
+    "prompt": "založ na githubu private repo claude-skills a dej do něj skilly clean a worktime jako složky",
+    "isFirst": true,
+    "first": "",
+    "recent": [],
+    "reply": "",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "tokens": 18000,
+    "project": "a Kotlin Multiplatform app (Android, iOS) for vet consultations and a pet shop"
   }
 ]
