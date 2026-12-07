@@ -416,7 +416,8 @@
       "keep"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "low"
@@ -753,7 +754,8 @@
       "session"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "medium",
@@ -768,7 +770,8 @@
       "session"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "high"
@@ -867,7 +870,8 @@
       "session"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "medium",
@@ -956,7 +960,8 @@
       "session"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "medium",
@@ -997,7 +1002,8 @@
       "session"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "high",
@@ -1676,7 +1682,8 @@
       "keep"
     ],
     "model": [
-      "opus"
+      "opus",
+      "sonnet"
     ],
     "effort": [
       "low"
